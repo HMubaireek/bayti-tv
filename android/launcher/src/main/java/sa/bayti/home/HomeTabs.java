@@ -57,7 +57,7 @@ final class HomeTabs {
     private final List<String> keys = new ArrayList<>();
     private final FrameLayout webBox;
     private WebView web;
-    private String current = HOME_TAB, loaded, tmdb = "", shown = "", board = "";
+    private String current = HOME_TAB, loaded, tmdb = "", feed = "", shown = "", board = "";
 
     HomeTabs(Activity a, Host host, Typeface bold, Typeface regular, FrameLayout webBox) {
         this.a = a;
@@ -87,13 +87,15 @@ final class HomeTabs {
 
     /** onResume: read the settings; true when the tabs changed (the focus wiring has to be done again). */
     boolean refresh() {
-        String tabs = "movies,shows,today", key = "", app = "auto";
+        String tabs = "movies,shows,today", key = "", lists = "", app = "auto";
         try (Cursor c = a.getContentResolver().query(HOME, null, null, null, null)) {
             if (c != null && c.getColumnIndex("tabs") == 0 && c.moveToFirst()) {
                 tabs = c.getString(0) == null ? "" : c.getString(0);
                 key = c.getString(1) == null ? "" : c.getString(1);
                 int t = c.getColumnIndex("title_app");
                 if (t >= 0 && c.getString(t) != null) app = c.getString(t);
+                int f = c.getColumnIndex("title_feed");
+                if (f >= 0 && c.getString(f) != null) lists = c.getString(f);
                 int b = c.getColumnIndex("board");
                 board = b >= 0 && c.getString(b) != null && c.getString(b).matches("[a-z,]*") ? c.getString(b) : "";
             }
@@ -102,9 +104,10 @@ final class HomeTabs {
         }
         titleApp = resolveApp(app);
         String sig = tabs + "|" + (key.isEmpty() ? "" : "k");
-        boolean keyChanged = !key.equals(tmdb);
+        boolean keyChanged = !key.equals(tmdb) || !lists.equals(feed);
         tmdb = key;
-        if (keyChanged && web != null && loaded != null && !loaded.startsWith("today")) loaded = null;   // a new key: the page again
+        feed = lists;
+        if (keyChanged && web != null && loaded != null && !loaded.startsWith("today")) loaded = null;   // a new key or other lists: the page again
         if (sig.equals(shown)) return false;
         shown = sig;
         build(tabs);
@@ -318,6 +321,8 @@ final class HomeTabs {
     /** window.Bayti in the tab pages */
     private final class Bridge {
         @JavascriptInterface public String key() { return tmdb; }
+        /** the address of the owner's own lists, or "" */
+        @JavascriptInterface public String feed() { return feed; }
         /** the name on the «شاهد في …» button, or "" for none */
         @JavascriptInterface public String appName() { String[] t = titleApp; return t == null ? "" : t[2]; }
         @JavascriptInterface public void watch(String kind, String tmdbId, String imdbId) {

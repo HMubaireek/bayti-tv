@@ -28,6 +28,8 @@
 #   optimize/saver.sh tabs movies,today            the home screen's tabs besides «الرئيسية»: movies shows today (default all), or none
 #   optimize/saver.sh tmdb KEY                     the owner's own TMDB key (themoviedb.org → Settings → API) for أفلام and مسلسلات;
 #                                                  clear removes it. Never printed back (show says set or none)
+#   optimize/saver.sh titlefeed URL                the owner's own lists in أفلام and مسلسلات, above TMDB's: an https address in the
+#                                                  Stremio addon format (.../manifest.json); clear removes it. Never printed back
 #   optimize/saver.sh titleapp nuvio               where «شاهد في …» in أفلام and مسلسلات opens a title, at its own page: auto (default:
 #                                                  the first installed of Nuvio and Stremio), nuvio, stremio or none
 #   optimize/saver.sh homeshows cards              the home tab shows the carousel (default), the cards under the top bar, or none (the photo)
@@ -171,6 +173,7 @@ case "${1:-}" in
   look)     set1 look "${2:?usage: optimize/saver.sh look minimal|classic}" ;;
   tabs)     set1 tabs "${2:?usage: optimize/saver.sh tabs movies,shows,today|none}" ;;
   tmdb)     set1 tmdb "${2:?usage: optimize/saver.sh tmdb <TMDB API key or read token>|clear}" ;;
+  titlefeed) set1 titlefeed "${2:?usage: optimize/saver.sh titlefeed <https address of the lists>|clear}" ;;
   carousel) set1 carousel "${2:?usage: optimize/saver.sh carousel nature,own|none}" ;;
   titleapp) set1 titleapp "${2:?usage: optimize/saver.sh titleapp auto|nuvio|stremio|none}" ;;
   carouselmin) set1 carouselmin "${2:?usage: optimize/saver.sh carouselmin 0|1|2|3|5|10|15|30}" ;;

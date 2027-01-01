@@ -7,7 +7,8 @@
 <!--
   The launcher's «أفلام» and «مسلسلات» tabs (#kind=movie or #kind=tv): rows of titles from TMDB, the way a streaming app's home looks on
   a TV. The billboard at the top shows the focused title; OK opens its details, with its trailer when TMDB has one. The owner's own TMDB
-  key comes from the launcher (window.Bayti.key()), never in this page's link. The remote: Left is the next card (the rows read from
+  key comes from the launcher (window.Bayti.key()), never in this page's link. «قوائمي» (window.Bayti.feed(), optional) is the address of
+  the owner's own lists in the Stremio addon format: its rows come among TMDB's; each title says itself whether it is a film or a series. The remote: Left is the next card (the rows read from
   the right), Down the next row, Up from the first row goes back to the launcher's tabs, Back closes the details.
   Data: themoviedb.org's API («This product uses the TMDB API but is not endorsed or certified by TMDB», shown at the end).
 -->
@@ -35,6 +36,8 @@
   .info .meta{margin-top:1.4vh;display:flex;gap:1.1em;align-items:center;font-size:clamp(12px,1vw,20px);color:#D9D2C4;flex-wrap:wrap}
   .info .meta .star{color:#F5C518}
   .info .meta .chip{border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:.05em .45em;font-size:.85em}
+  h1{text-align:right}
+  .ar{margin-top:.5vh;font-size:clamp(16px,1.6vw,32px);font-weight:500;color:#E4DCCB}
   .info p{margin-top:1.6vh;font-size:clamp(13px,1.08vw,21px);line-height:1.7;color:#CFC8BA;font-weight:300;
     display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 
@@ -45,13 +48,18 @@
   .row h2{margin-right:var(--edge);font-size:clamp(14px,1.25vw,24px);font-weight:500;color:#EDE6D6;margin-bottom:1.1vh}
   .row:not(.cur) h2{color:#8E887E}
   .strip{display:flex;gap:var(--gap);padding:0 var(--edge);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+  .track.still,.track.still .strip{transition:none}   /* drawn again: at once in its place */
   .card{flex:0 0 var(--card-w);aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden;background:#1c1c1f center/cover no-repeat;
     transition:transform .25s ease,box-shadow .25s ease,opacity .25s;opacity:.78}
   .row.cur .card{opacity:.95}
   .card .t{position:absolute;inset:auto 0 0 0;padding:1.8em .7em .55em;font-size:clamp(11px,.85vw,16px);font-weight:500;color:#fff;
-    background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0));text-align:right}
+  .card .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .t .ar2{font-size:.84em;font-weight:400;color:#D9D2C4;margin-top:.1em}
+  .card .art{position:absolute;inset:0;background:center/cover no-repeat}   /* «قوائمي»: a picture with the names in it, over ours */
   .card.noimg{background:linear-gradient(135deg,#2a2622,#141414)}
-  .card.noimg .t{inset:0;display:flex;align-items:center;justify-content:center;white-space:normal;text-align:center;background:none}
+  .card.noimg .t{inset:0;display:flex;flex-direction:column;justify-content:center;text-align:center;background:none}
+  .card.noimg .t div{white-space:normal}
   body.active .card.f{transform:scale(1.12);opacity:1;z-index:2;box-shadow:0 0 0 3px #fff,0 18px 40px rgba(0,0,0,.6)}
   /* TMDB's credit: at the billboard's bottom left, above the rows (at the very bottom it sat on the posters' names) */
   .attr{position:fixed;left:var(--edge);top:calc(58vh - 22px);z-index:4;font-size:11px;color:#8a837a}
@@ -94,42 +102,45 @@ const KIND = Q.get('kind') === 'tv' ? 'tv' : 'movie';
 const LATIN = Q.get('digits') === 'latin';
 // the launcher's bridge (a browser: #key= and #app= for a test). appName(): the app titles open in («فتح العناوين في»: Nuvio, Stremio)
 // or ""; watch(kind, tmdb id, IMDb id) opens the title's own page in it
-const B = window.Bayti || {key: () => Q.get('key') || '', appName: () => Q.get('app') || '', toTabs(){}, trailer(){}, watch(){}};
+const B = window.Bayti || {key: () => Q.get('key') || '', feed: () => Q.get('feed') || '', appName: () => Q.get('app') || '', toTabs(){}, trailer(){}, watch(){}};
 const APP = String(B.appName ? B.appName() : '' || '');
 const KEY = String(B.key() || '').trim();
+const FEED = String(B.feed ? B.feed() : '').trim();
 const API = 'https://api.themoviedb.org/3/', IMG = 'https://image.tmdb.org/t/p/';
 const NF = new Intl.NumberFormat('ar-SA-u-nu-' + (LATIN ? 'latn' : 'arab'), {maximumFractionDigits: 1});
 const num = n => NF.format(n);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-// the rows of each tab: their title and their request (the page asks for Arabic titles and words, and Saudi release dates)
-const ROWS = KIND === 'movie' ? [
-  ['الأكثر رواجًا هذا الأسبوع', 'trending/movie/week'],
-  ['يُعرض الآن في السينما', 'movie/now_playing?region=SA'],
-  ['الأكثر شعبية', 'movie/popular'],
-  ['أفلام عربية', 'discover/movie?with_original_language=ar&sort_by=popularity.desc'],
-  ['الأعلى تقييمًا', 'movie/top_rated'],
-  ['قريبًا', 'movie/upcoming?region=SA'],
-  ['أكشن', 'discover/movie?with_genres=28&sort_by=popularity.desc'],
-  ['كوميديا', 'discover/movie?with_genres=35&sort_by=popularity.desc'],
-  ['دراما', 'discover/movie?with_genres=18&sort_by=popularity.desc'],
-  ['إثارة وتشويق', 'discover/movie?with_genres=53&sort_by=popularity.desc'],
-  ['خيال علمي', 'discover/movie?with_genres=878&sort_by=popularity.desc'],
-  ['للعائلة', 'discover/movie?with_genres=10751&sort_by=popularity.desc'],
-  ['رسوم متحركة', 'discover/movie?with_genres=16&sort_by=popularity.desc'],
+// the rows of each tab, in order: mine(id) a list of «قوائمي» by its id there; tmdb(title, request), and with alone = true only when there
+// are no lists of the owner's. No animation, family, fantasy or musicals, in any of TMDB's rows (DROP)
+const mine = id => ({key: 'mine:' + id, mine: id});
+const tmdb = (title, path, alone = false) => ({key: path, title, path, alone});
+const YEAR_AGO = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+const DROP = KIND === 'movie' ? [16, 14, 10402, 10751] : [16, 10762, 10751];
+const find = q => `discover/${KIND}?without_genres=${DROP.join()}&${q}`;
+const PLAN = KIND === 'movie' ? [
+  mine('tonight'), mine('watchlist'), mine('new-digital'),
+  tmdb('الأكثر رواجًا هذا الأسبوع', 'trending/movie/week'),
+  mine('masterminds'), mine('true-stories'), mine('twists'), mine('because'),
+  tmdb('إثارة وجريمة', find('with_genres=53,80&vote_count.gte=1000&sort_by=vote_average.desc'), true),
+  tmdb('جديد الإثارة', find(`with_genres=53&primary_release_date.gte=${YEAR_AGO}&vote_count.gte=100&sort_by=popularity.desc`), true),
+  tmdb('أفلام عربية', find('with_original_language=ar&vote_count.gte=20&sort_by=popularity.desc')),
+  mine('hindi'), mine('egyptian-comedy'),
+  tmdb('دراما', find('with_genres=18&vote_count.gte=200&sort_by=popularity.desc'), true),
+  tmdb('كوميديا', find('with_genres=35&vote_count.gte=200&sort_by=popularity.desc'), true),
+  tmdb('خيال علمي', find('with_genres=878&vote_count.gte=200&sort_by=popularity.desc'), true),
+  tmdb('في السينما الآن', 'movie/now_playing?region=SA'),
+  tmdb('قريبًا في السينما', 'movie/upcoming?region=SA'),
 ] : [
-  ['الأكثر رواجًا هذا الأسبوع', 'trending/tv/week'],
-  ['الأكثر شعبية', 'tv/popular'],
-  ['مسلسلات عربية', 'discover/tv?with_original_language=ar&sort_by=popularity.desc'],
-  ['تُعرض هذه الأيام', 'tv/on_the_air'],
-  ['الأعلى تقييمًا', 'tv/top_rated'],
-  ['دراما', 'discover/tv?with_genres=18&sort_by=popularity.desc'],
-  ['جريمة وغموض', 'discover/tv?with_genres=80&sort_by=popularity.desc'],
-  ['كوميديا', 'discover/tv?with_genres=35&sort_by=popularity.desc'],
-  ['خيال علمي وفانتازيا', 'discover/tv?with_genres=10765&sort_by=popularity.desc'],
-  ['مسلسلات كورية', 'discover/tv?with_original_language=ko&sort_by=popularity.desc'],
-  ['مسلسلات تركية', 'discover/tv?with_original_language=tr&sort_by=popularity.desc'],
-  ['أنمي', 'discover/tv?with_genres=16&with_original_language=ja&sort_by=popularity.desc'],
+  mine('new-episodes'), mine('returning'),
+  tmdb('الأكثر رواجًا هذا الأسبوع', 'trending/tv/week'),
+  mine('watchlist-top'), mine('short-series'),
+  tmdb('جريمة وغموض', find('with_genres=80,9648&vote_count.gte=200&sort_by=vote_average.desc')),
+  tmdb('مسلسلات عربية', find('with_original_language=ar&vote_count.gte=5&sort_by=popularity.desc')),
+  tmdb('تُعرض هذه الأيام', 'tv/on_the_air', true),
+  tmdb('الأعلى تقييمًا', 'tv/top_rated'),
+  tmdb('دراما', find('with_genres=18&vote_count.gte=200&sort_by=popularity.desc'), true),
+  tmdb('كوميديا', find('with_genres=35&vote_count.gte=200&sort_by=popularity.desc'), true),
 ];
 
 // a v4 read token is a long JWT (eyJ…): it goes in the header; a v3 key goes in the link
@@ -141,23 +152,75 @@ async function api(path, lang = 'ar'){
   return r.json();
 }
 
-// the rows' lists, kept for 6 hours: the tab opens at once with the last ones, then they are refreshed
-const CACHE = 'tmdb:' + KIND, CACHE_MS = 6 * 3600 * 1000;
-function cached(){ try{ const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); return c && c.rows ? c : null; }catch(e){ return null; } }
-function keep(rows){ try{ localStorage.setItem(CACHE, JSON.stringify({at: Date.now(), rows})); }catch(e){} }
+// the rows' lists are kept: the tab opens at once with the last ones, then they are refreshed (after 2 hours with «قوائمي», else 6),
+// also when the remote comes back into a page that has been open for long
+const CACHE = 'titles:' + KIND, CACHE_MS = (FEED ? 2 : 6) * 3600 * 1000;
+function cached(){ try{ const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); return c && c.rows && c.feed === FEED ? c : null; }catch(e){ return null; } }
+function keep(rows){ try{ localStorage.removeItem('tmdb:' + KIND); localStorage.setItem(CACHE, JSON.stringify({at: Date.now(), feed: FEED, rows})); }catch(e){} }
 
-const slim = x => ({id: x.id, t: x.title || x.name || x.original_title || x.original_name || '', o: x.overview || '',
-  b: x.backdrop_path || '', p: x.poster_path || '', d: (x.release_date || x.first_air_date || '').slice(0, 4),
-  v: x.vote_average || 0, g: x.genre_ids || [], ad: !!x.adult});
+// a title: id, k (movie or tv), t its English name, ar the Arabic one, o words, b backdrop, p poster, c a card with the names in it, d year,
+// v rating (from IMDb when tt, its IMDb id, is there; else TMDB's), g genres. A picture is a path at TMDB or a whole address
+const url = u => /^https:\/\/[^\s'"()<>\\]+$/.test(u || '') ? u : '';
+const pic = (u, size) => !u ? '' : u[0] === '/' ? IMG + size + u : u.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)\w+\//, '$1' + size + '/');
+const year = d => (/^\d{4}/.exec(d || '') || [''])[0];
+function slim(x, en){
+  const ar = x.title || x.name || '', t = en && (en.title || en.name) || (x.original_language === 'en' && (x.original_title || x.original_name)) || ar;
+  return {id: x.id, k: KIND, t, ar: ar === t ? '' : ar, o: x.overview || '', b: x.backdrop_path || '', p: x.poster_path || '',
+    d: year(x.release_date || x.first_air_date), v: x.vote_average || 0, g: x.genre_ids || [], ad: !!x.adult};
+}
+const TYPES = {movie: 'movie', series: 'tv'};
+function slimMine(m){
+  const tt = [m.imdb_id, m.id].find(i => /^tt\d{3,12}$/.test(i || ''));
+  return !tt || !TYPES[m.type] || !m.name ? null : {id: tt, tt, k: TYPES[m.type], t: String(m.name), ar: '', o: String(m.description || ''),
+    b: url(m.background), p: url(m.poster), c: url(m.landscapePoster), d: year(String(m.releaseInfo || '')), v: parseFloat(m.imdbRating) || 0, g: []};
+}
+async function getJson(u){
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+  try{ const r = await fetch(u, {signal: stop.signal}); if(!r.ok) throw new Error('lists ' + r.status); return await r.json(); }
+  finally{ clearTimeout(t); }
+}
+const before = key => DATA.find(row => row.key === key);   // the row as it was: shown on when its list cannot be read now
+async function myRows(){
+  if(!FEED) return [];
+  try{
+    const all = ((await getJson(FEED + '/manifest.json')).catalogs || []).filter(c => c && typeof c.id === 'string' && TYPES[c.type]
+      && !(c.extra || []).some(e => e && e.isRequired));   // a search is not a row
+    const known = PLAN.filter(p => p.mine).map(p => all.find(c => c.id === p.mine)).filter(Boolean);
+    // lists other than those the plan names: the first ones of this tab's kind
+    const want = known.length ? known : all.filter(c => TYPES[c.type] === KIND).slice(0, 8);
+    const rows = await Promise.all(want.map(async c => {
+      const key = 'mine:' + c.id;
+      try{
+        const j = await getJson(`${FEED}/catalog/${c.type}/${encodeURIComponent(c.id)}.json`);
+        return {key, title: String(c.name || c.id), items: (j.metas || []).map(slimMine).filter(x => x && x.k === KIND && (x.c || x.b || x.p)).slice(0, 20)};
+      }catch(e){ return before(key); }
+    }));
+    return rows.filter(row => row && row.items.length >= (row.key === 'mine:tonight' || row.key === 'mine:new-episodes' ? 1 : 3));
+  }catch(e){ return DATA.filter(row => row.key.startsWith('mine:')); }
+}
+async function tmdbRow(p){
+  const page = (n, lang) => api(p.path + (p.path.includes('?') ? '&' : '?') + 'page=' + n, lang).then(j => j.results || []);
+  const none = () => [];
+  try{   // the first page in Arabic is the row; the second, and the English names, are added when they come
+    const [a1, a2, e1, e2] = await Promise.all([page(1, 'ar'), page(2, 'ar').catch(none), page(1, 'en-US').catch(none), page(2, 'en-US').catch(none)]);
+    const en = new Map([...e1, ...e2].map(x => [x.id, x]));
+    return {key: p.path, title: p.title, items: [...a1, ...a2].map(x => slim(x, en.get(x.id)))
+      .filter(x => !x.ad && (x.b || x.p) && x.t && !x.g.some(g => DROP.includes(g)))};
+  }catch(e){ return before(p.path); }
+}
 async function loadRows(){
-  const out = await Promise.all(ROWS.map(async ([title, path]) => {
-    try{
-      const j = await api(path);
-      const items = (j.results || []).map(slim).filter(x => !x.ad && (x.b || x.p) && x.t).slice(0, 20);
-      return {title, items};
-    }catch(e){ return {title, items: []}; }
-  }));
-  return out.filter(r => r.items.length);
+  const own = await myRows();
+  const plan = PLAN.filter(p => p.path && !(p.alone && own.length));
+  const rows = new Map((await Promise.all(plan.map(tmdbRow))).filter(Boolean).map(row => [row.key, row]));
+  // a title shows once: in the owner's lists, which stay whole, else in the first of TMDB's rows that has it
+  const name = x => x.t.toLowerCase() + '|' + x.d, seen = new Set(own.flatMap(row => row.items.map(name)));
+  for(const p of plan){
+    const row = rows.get(p.key);
+    if(row) row.items = row.items.filter(x => !seen.has(name(x)) && seen.add(name(x))).slice(0, 20);
+  }
+  const named = new Set(PLAN.map(p => p.key));
+  return [...own.filter(row => !named.has(row.key)), ...PLAN.map(p => p.mine ? own.find(row => row.key === p.key) : rows.get(p.key))]
+    .filter(row => row && row.items.length);
 }
 
 let GENRES = {};
@@ -166,32 +229,51 @@ async function loadGenres(){
 }
 
 // ---- drawing
-let DATA = [], R = 0, C = [];   // the rows, the focused row, the focused card of each row
+let DATA = [], R = 0, C = [], MOVED = false;   // the rows, the focused row, the focused card of each row, whether the remote has moved
 const track = document.getElementById('track'), info = document.getElementById('info');
 function draw(){
   track.innerHTML = DATA.map((row, i) => `<section class="row" data-r="${i}"><h2>${esc(row.title)}</h2><div class="strip">`
     + row.items.map(x => {
-        const img = x.b ? IMG + 'w300' + x.b : x.p ? IMG + 'w342' + x.p : '';
-        return `<div class="card${img ? '' : ' noimg'}" style="${img ? `background-image:url('${img}')` : ''}"><div class="t">${esc(x.t)}</div></div>`;
+        const img = x.b ? pic(x.b, 'w300') : pic(x.p, 'w342');
+        return `<div class="card${img ? '' : ' noimg'}" style="${img ? `background-image:url('${img}')` : ''}"><div class="t"><div dir="auto">${esc(x.t)}</div>${
+          x.ar ? `<div class="ar2" dir="auto">${esc(x.ar)}</div>` : ''}</div>${x.c ? `<div class="art" style="background-image:url('${x.c}')"></div>` : ''}</div>`;
       }).join('') + '</div></section>').join('');
   C = DATA.map((_, i) => C[i] || 0);
   focus(false);
 }
-function focus(scroll = true){
+function focus(move = true){
   const rows = track.children;
   if(!rows.length) return;
+  track.classList.toggle('still', !move);
   R = Math.max(0, Math.min(R, rows.length - 1));
   [...rows].forEach((row, i) => {
     row.classList.toggle('cur', i === R);
     const cards = row.querySelectorAll('.card');
     C[i] = Math.max(0, Math.min(C[i], cards.length - 1));
     cards.forEach((c, k) => c.classList.toggle('f', i === R && k === C[i]));
-    // the focused card holds the right edge: the strip moves right by the cards before it (RTL: a positive shift)
-    const w = cards[0] ? cards[0].getBoundingClientRect().width + parseFloat(getComputedStyle(row.querySelector('.strip')).columnGap || 0) : 0;
-    row.querySelector('.strip').style.transform = `translateX(${C[i] * w}px)`;
+    // the focused card holds the right edge: the strip moves right by the cards before it (RTL: a positive shift). Their places in
+    // the layout, not on the screen: a card still growing or shrinking measures up to 12% wider, which put the next card at the edge
+    const shift = cards.length ? cards[0].offsetLeft - cards[C[i]].offsetLeft : 0;
+    row.querySelector('.strip').style.transform = `translateX(${shift}px)`;
   });
   track.style.transform = `translateY(${-rows[R].offsetTop}px)`;
   billboard(DATA[R].items[C[R]]);
+}
+
+// new lists in place of those on the screen: both change together (keys, billboard and details read DATA, the cards are drawn from it),
+// and each row, and the focus, stay on the title they were on where the new lists still have it
+function renew(rows){
+  const old = DATA, at = C, r = old[R];
+  C = rows.map(row => {
+    const i = MOVED ? old.findIndex(o => o.key === row.key) : -1;
+    if(i < 0) return 0;
+    const x = old[i].items[at[i]], k = x ? row.items.findIndex(y => y.id === x.id) : -1;
+    return k < 0 ? at[i] : k;
+  });
+  const n = MOVED && r ? rows.findIndex(row => row.key === r.key) : 0;
+  if(n >= 0) R = n;
+  DATA = rows;
+  draw();
 }
 
 // the billboard follows the focus, a moment after it stops moving
@@ -201,21 +283,38 @@ function billboard(x){
   billT = setTimeout(() => {
     if(!x || x.id === billId) return;
     billId = x.id;
-    const imgs = document.querySelectorAll('.bill .img'), next = imgs[1 - billOn];
-    const src = x.b ? IMG + 'w1280' + x.b : x.p ? IMG + 'w780' + x.p : '';
-    const show = () => { next.style.backgroundImage = src ? `url('${src}')` : 'none'; next.classList.add('on'); imgs[billOn].classList.remove('on'); billOn = 1 - billOn; };
+    const imgs = document.querySelectorAll('.bill .img');
+    const src = x.b ? pic(x.b, 'w1280') : pic(x.p, 'w780');
+    // a picture that comes after the focus has moved on is not shown
+    const show = () => { if(billId !== x.id) return; const next = imgs[1 - billOn]; next.style.backgroundImage = src ? `url('${src}')` : 'none'; next.classList.add('on'); imgs[billOn].classList.remove('on'); billOn = 1 - billOn; };
     if(src){ const im = new Image(); im.onload = show; im.onerror = show; im.src = src; } else show();
-    const g = x.g.map(id => GENRES[id]).filter(Boolean).slice(0, 3);
-    info.innerHTML = `<div class="kind">${KIND === 'movie' ? 'فيلم' : 'مسلسل'}</div><h1>${esc(x.t)}</h1>
-      <div class="meta">${x.v ? `<span><span class="star">★</span> ${num(Math.round(x.v * 10) / 10)}</span>` : ''}${x.d ? `<span>${num(+x.d).replace(/[٬,]/g, '')}</span>` : ''}${g.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div>
-      <p>${esc(x.o)}</p>`;
-    if(!x.o) english(x);
+    words(x);
+    if(x.tt) atTmdb(x).then(() => { if(billId === x.id) words(x); });
+    else if(!x.o) english(x);
   }, 220);
+}
+const arabic = x => x.ar ? `<div class="ar" dir="auto">${esc(x.ar)}</div>` : '';
+const rating = x => x.v ? `<span><span class="star">★</span> ${num(Math.round(x.v * 10) / 10)} <bdi>${x.tt ? 'IMDb' : 'TMDB'}</bdi></span>` : '';
+function words(x){
+  const g = x.g.map(id => GENRES[id]).filter(Boolean).slice(0, 3);
+  info.innerHTML = `<div class="kind">${x.k === 'movie' ? 'فيلم' : 'مسلسل'}</div><h1 dir="auto">${esc(x.t)}</h1>${arabic(x)}
+    <div class="meta">${rating(x)}${x.d ? `<span>${num(+x.d).replace(/[٬,]/g, '')}</span>` : ''}${g.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div>
+    <p dir="auto">${esc(x.o)}</p>`;
+}
+// a title of «قوائمي» comes with its IMDb id: TMDB's id for it, its Arabic name and its genres
+const FOUND = {};
+async function atTmdb(x){
+  try{
+    const j = await (FOUND[x.tt] = FOUND[x.tt] || api('find/' + x.tt + '?external_source=imdb_id'));
+    const y = (x.k === 'movie' ? j.movie_results : j.tv_results || [])[0];
+    if(y){ x.mid = y.id; x.g = y.genre_ids || []; const ar = y.title || y.name || ''; x.ar = ar === x.t ? '' : ar; }
+  }catch(e){ delete FOUND[x.tt]; }
+  return x.mid;
 }
 // no Arabic words for it: TMDB's English ones
 const EN = {};
 async function english(x){
-  if(EN[x.id] === undefined){ try{ EN[x.id] = (await api(KIND + '/' + x.id, 'en-US')).overview || ''; }catch(e){ EN[x.id] = ''; } }
+  if(EN[x.id] === undefined){ try{ EN[x.id] = (await api(x.k + '/' + x.id, 'en-US')).overview || ''; }catch(e){ EN[x.id] = ''; } }
   if(billId === x.id && EN[x.id]){ const p = info.querySelector('p'); if(p) p.textContent = EN[x.id]; }
 }
 
@@ -225,15 +324,18 @@ let DET = null, BTN = 0;
 async function openDetails(x){
   DET = {x, trailer: null};
   BTN = 0;
-  document.getElementById('det-img').style.backgroundImage = x.b ? `url('${IMG}w1280${x.b}')` : 'none';
+  document.getElementById('det-img').style.backgroundImage = x.b ? `url('${pic(x.b, 'w1280')}')` : 'none';
   det.classList.add('on');
   renderDet({});
   try{
-    const d = await api(KIND + '/' + x.id + '?append_to_response=videos,credits,external_ids&include_video_language=ar,en');
+    const id = x.tt ? await atTmdb(x) : x.id;
+    if(!id || !DET || DET.x !== x) return;
+    const d = await api(x.k + '/' + id + '?append_to_response=videos,credits,external_ids&include_video_language=ar,en');
     if(DET && DET.x === x){
       const vids = (d.videos && d.videos.results || []).filter(v => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'));
       DET.trailer = vids.length ? (vids.find(v => v.iso_639_1 === 'ar') || vids[0]).key : null;
-      if(!d.overview){ try{ d.overview = (await api(KIND + '/' + x.id, 'en-US')).overview; }catch(e){} }
+      if(!d.overview){ try{ d.overview = (await api(x.k + '/' + id, 'en-US')).overview; }catch(e){} }
+      if(!DET || DET.x !== x) return;
       DET.d = d;
       renderDet(d);
     }
@@ -245,9 +347,9 @@ function renderDet(d){
   const cast = (d.credits && d.credits.cast || []).slice(0, 5).map(c => c.name);
   const btns = detButtons().map(b => b.label);
   BTN = Math.min(BTN, btns.length - 1);
-  document.getElementById('det-box').innerHTML = `<h1>${esc(d.title || d.name || x.t)}</h1>${d.tagline ? `<div class="tag">${esc(d.tagline)}</div>` : ''}
-    <div class="meta">${x.v ? `<span><span class="star">★</span> ${num(Math.round(x.v * 10) / 10)}</span>` : ''}${x.d ? `<span>${num(+x.d).replace(/[٬,]/g, '')}</span>` : ''}${len ? `<span>${len}</span>` : ''}${genres.map(n => `<span>${esc(n)}</span>`).join('')}</div>
-    <p>${esc(d.overview || x.o || '')}</p>${cast.length ? `<div class="cast"><b>بطولة:</b> ${esc(cast.join('، '))}</div>` : ''}
+  document.getElementById('det-box').innerHTML = `<h1 dir="auto">${esc(x.t)}</h1>${arabic(x)}${d.tagline ? `<div class="tag">${esc(d.tagline)}</div>` : ''}
+    <div class="meta">${rating(x)}${x.d ? `<span>${num(+x.d).replace(/[٬,]/g, '')}</span>` : ''}${len ? `<span>${len}</span>` : ''}${genres.map(n => `<span>${esc(n)}</span>`).join('')}</div>
+    <p dir="auto">${esc(x.tt && x.o || d.overview || x.o || '')}</p>${cast.length ? `<div class="cast"><b>بطولة:</b> ${esc(cast.join('، '))}</div>` : ''}
     <div class="btns">${btns.map((b, i) => `<div class="btn${i === BTN ? ' f' : ''}">${b}</div>`).join('')}</div>`;
 }
 // the details' buttons: «شاهد في Nuvio» (the title's own page in the chosen app) first, then the trailer, then back
@@ -255,7 +357,8 @@ function detButtons(){
   const out = [];
   if(APP) out.push({label: '▶  شاهد في ' + APP, run: () => {
     const ids = DET.d && DET.d.external_ids || {};
-    B.watch(KIND, String(DET.x.id), String(ids.imdb_id || (DET.d && DET.d.imdb_id) || ''));
+    const x = DET.x;
+    B.watch(x.k, String(x.tt ? x.mid || '' : x.id), String(x.tt || ids.imdb_id || (DET.d && DET.d.imdb_id) || ''));
   }});
   if(DET.trailer) out.push({label: (APP ? '' : '▶  ') + 'الإعلان', run: () => B.trailer(DET.trailer)});
   out.push({label: 'رجوع', run: closeDetails});
@@ -279,6 +382,7 @@ addEventListener('keydown', e => {
   }
   if(!DATA.length) { if(k === 'ArrowUp') B.toTabs(); return; }
   const row = DATA[R];
+  MOVED = true;
   if(k === 'ArrowLeft'){ C[R] = Math.min(row.items.length - 1, C[R] + 1); focus(); }
   else if(k === 'ArrowRight'){ C[R] = Math.max(0, C[R] - 1); focus(); }
   else if(k === 'ArrowDown'){ R = Math.min(DATA.length - 1, R + 1); focus(); }
@@ -290,7 +394,7 @@ addEventListener('keydown', e => {
 // the focus ring shows only while the page has the remote (not while the launcher's tabs do)
 addEventListener('focus', () => document.body.classList.add('active'));
 addEventListener('blur', () => document.body.classList.remove('active'));
-window.baytiActive = on => document.body.classList.toggle('active', !!on);
+window.baytiActive = on => { document.body.classList.toggle('active', !!on); if(on) refresh(); };
 
 // ---- start
 async function start(){
@@ -300,17 +404,22 @@ async function start(){
   }
   loadGenres().then(() => { billId = null; if(DATA.length) billboard(DATA[R].items[C[R]]); });
   const c = cached();
-  if(c){ DATA = c.rows; draw(); }
-  if(!c || Date.now() - c.at > CACHE_MS){
-    try{
-      const rows = await loadRows();
-      if(rows.length){ keep(rows); const was = DATA.length; DATA = rows; if(!was) draw(); }
-      else if(!DATA.length) throw new Error('nothing');
-    }catch(e){
-      if(!DATA.length) document.body.insertAdjacentHTML('beforeend',
-        '<div class="empty"><b>تعذّر الوصول إلى TMDB</b>تأكد من الإنترنت ومن مفتاح TMDB في الإعدادات</div>');
-    }
+  if(c){ AT = c.at; DATA = c.rows; draw(); }
+  refresh();
+}
+let AT = 0, BUSY = false;   // when the lists were read
+async function refresh(){
+  if(!KEY || BUSY || Date.now() - AT < CACHE_MS) return;
+  BUSY = true;
+  try{
+    const rows = await loadRows();
+    if(rows.length){ document.querySelectorAll('.empty').forEach(e => e.remove()); AT = Date.now(); keep(rows); renew(rows); }
+    else if(!DATA.length) throw new Error('nothing');
+  }catch(e){
+    if(!DATA.length && !document.querySelector('.empty')) document.body.insertAdjacentHTML('beforeend',
+      '<div class="empty"><b>تعذّر الوصول إلى TMDB</b>تأكد من الإنترنت ومن مفتاح TMDB في الإعدادات</div>');
   }
+  BUSY = false;
 }
 start();
 </script>

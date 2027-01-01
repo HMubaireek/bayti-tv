@@ -319,6 +319,7 @@ public class MainActivity extends Activity {
         heroFocus.setFocusable(false);   // focusable only while the carousel has photos (loadCarousel)
         heroFocus.setOnFocusChangeListener((v, has) -> {
             if (has) { lastFocusedId = v.getId(); scroll.smoothScrollTo(0, 0); fadeGlow(1f); }
+            buildDots();   // the dots show that the carousel has the remote
         });
         heroFocus.setOnKeyListener((v, code, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
@@ -354,7 +355,8 @@ public class MainActivity extends Activity {
         dots = new LinearLayout(this);
         dots.setGravity(Gravity.CENTER_VERTICAL);
         dots.setVisibility(View.GONE);
-        bottom.addView(dots, llp(-2, dp(10), 0, dp(10), dp(4), 0));
+        dots.setPadding(dp(8), 0, dp(8), 0);   // room for the pill behind them while the carousel has the focus (buildDots)
+        bottom.addView(dots, llp(-2, dp(18), 0, dp(6), dp(-4), dp(-4)));
 
         dockRow = new LinearLayout(this);
         dockRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1524,20 +1526,28 @@ public class MainActivity extends Activity {
         }, "carousel-photo").start();
     }
 
-    /** The dots under the clock block: one per photo (at most 12, the current window of them), the current one a gold dash. */
+    /** The dots under the clock block: one per photo (of its page: CarouselDots), the current one a dash. While the carousel has the
+     *  focus they stand in a pill and the dash is long and gold; else they are quiet. */
     private void buildDots() {
         dots.removeAllViews();
-        if (carousel == null || carousel.items.size() < 2) return;
-        int n = carousel.items.size(), shown = Math.min(n, 12);
-        int first = Math.max(0, Math.min(carouselIdx - shown / 2, n - shown));
-        for (int i = first; i < first + shown; i++) {
+        boolean focus = heroFocus.hasFocus();
+        int n = carousel == null ? 0 : carousel.items.size();
+        if (n < 2) { dots.setBackground(null); return; }
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(dp(9));
+        pill.setColor(focus ? 0x99000000 : Color.TRANSPARENT);
+        if (focus) pill.setStroke(dp(1), withAlpha(GOLD, .7f));
+        dots.setBackground(pill);
+        int[] page = CarouselDots.page(carouselIdx, n);
+        for (int i = page[0]; i < page[0] + page[1]; i++) {
+            boolean now = i == carouselIdx;
             View dot = new View(this);
             GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dp(3));
-            g.setColor(i == carouselIdx ? GOLD : 0x66FFFFFF);
+            g.setCornerRadius(dp(4));
+            g.setColor(now ? (focus ? GOLD : 0xCCFFFFFF) : focus ? 0x99FFFFFF : 0x59FFFFFF);
             dot.setBackground(g);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(i == carouselIdx ? 18 : 6), dp(6));
-            if (i > first) p.setMarginStart(dp(5));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(!now ? 6 : focus ? 28 : 16), dp(now && focus ? 8 : 6));
+            if (i > page[0]) p.setMarginStart(dp(5));
             dots.addView(dot, p);
         }
     }
