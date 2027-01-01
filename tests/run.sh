@@ -52,6 +52,7 @@ python3 tests/digits_text_test.py
 python3 tests/page_stamp_test.py
 python3 tests/greeting_test.py
 python3 tests/card_box_test.py
+python3 tests/carousel_dots_test.py
 python3 tests/adhan_bar_test.py
 python3 tests/clock_zone_test.py
 python3 tests/countdown_text_test.py
