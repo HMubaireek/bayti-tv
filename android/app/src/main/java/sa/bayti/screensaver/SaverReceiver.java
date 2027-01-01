@@ -21,7 +21,7 @@ import java.util.Locale;
  *   am broadcast -n sa.bayti.screensaver/.SaverReceiver -a sa.bayti.screensaver.SET
  *       [--es city 'الرس'] [--es lat 25.86 --es lon 43.49 --es tz Asia/Kuwait]   (tz is needed for a place that is not in the list) [--es teams '136013:Al-Hilal,150643:Al-Zulfi']
  *       [--es panel prayers] [--es home_panel prayers,hourly,verse|none] [--es greeting on|off] [--es adhanbar on|off] [--es yearstrip on|off] [--es minrating 7] [--es genres Drama,Comedy] [--es langs English]
- *       [--es tabs movies,shows,today|none] [--es tmdb KEY|clear] [--es carousel nature,own|none] [--es titleapp auto|nuvio|stremio|none]
+ *       [--es tabs movies,shows,today|none] [--es tmdb KEY|clear] [--es carousel nature,own|none] [--es titleapp auto|nuvio|stremio|none] [--es titlefeed https://…/manifest.json|clear]
  *       [--es look minimal|classic] [--es nextprayer always|hour|off] [--es occasion on|off]
  *       [--es photos 30] [--es photosrc saudi,nature] [--es idle 10] [--es digits hindi|latin] [--es method umm_alqura|jafari|tehran|gulf|kuwait|qatar|dubai|mwl|egypt|karachi|isna]
  *       [--es cardstyle current|dark1|glass1|dark3|glass3] [--es national auto|off]
@@ -234,6 +234,8 @@ public class SaverReceiver extends BroadcastReceiver {
         }
         String tmdb = i.getStringExtra("tmdb");
         if (tmdb != null && !"clear".equals(tmdb) && !Prefs.tmdbKeyOk(tmdb)) return "error: tmdb is a TMDB API key or read token, or clear";
+        String feed = i.getStringExtra("titlefeed");
+        if (feed != null && !"clear".equals(feed) && !Prefs.titleFeedOk(feed)) return "error: titlefeed is an https address of lists in the Stremio addon format, or clear";
         String homeShows = i.getStringExtra("homeshows");
         if (homeShows != null && !isChoice(Prefs.HOME_SHOWS, homeShows)) return "error: homeshows is one of " + choices(Prefs.HOME_SHOWS);
         String hide = i.getStringExtra("hideprayers");
@@ -379,6 +381,7 @@ public class SaverReceiver extends BroadcastReceiver {
         if (look != null) p.setLook(look);
         if (tabList != null) p.setTabs(tabList);
         if (tmdb != null) p.setTmdbKey("clear".equals(tmdb) ? "" : tmdb);
+        if (feed != null) p.setTitleFeed("clear".equals(feed) ? "" : feed);
         if (carouselList != null) p.setCarouselSources(carouselList);
         if (titleApp != null) p.setTitleApp(titleApp);
         if (carouselMin != null) p.setCarouselMinutes(carouselMin);
@@ -501,6 +504,7 @@ public class SaverReceiver extends BroadcastReceiver {
             + "\nlook: " + p.look()
             + "\ntabs: home" + (p.tabs().isEmpty() ? "" : "," + Prefs.join(p.tabs(), ","))
             + "\ntmdb: " + (p.tmdbKey().isEmpty() ? "none" : "set")   // the key itself is never printed
+            + "\ntitlefeed: " + (p.titleFeed().isEmpty() ? "none" : "set")   // nor the address of the lists: it may hold a token
             + "\ncarousel: " + (p.carouselSources().isEmpty() ? "off" : Prefs.join(p.carouselSources(), ","))
             + "\ntitleapp: " + p.titleApp()
             + "\ncarouselmin: " + p.carouselMinutes()

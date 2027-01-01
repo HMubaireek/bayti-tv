@@ -328,6 +328,8 @@ public class SettingsActivity extends Activity {
             where = "أفلام ومسلسلات";
             row("مفتاح الأفلام والمسلسلات", prefs.tmdbKey().isEmpty() ? "غير مضاف · التبويبان لا يعملان" : "مضاف ✓ (TMDB)",
                 R.drawable.ic_settings, new Runnable() { public void run() { askTmdbKey(); } });
+            row("قوائمي", prefs.titleFeed().isEmpty() ? "بدون · صفوف TMDB فقط" : "مضافة ✓",
+                R.drawable.ic_star, new Runnable() { public void run() { askTitleFeed(); } });
             row("زر «شاهد» يفتح في", Prefs.titleAppLabel(prefs.titleApp()), R.drawable.ic_play, new Runnable() { public void run() {
                 pickChoice("زر «شاهد» يفتح في", Prefs.TITLE_APPS, prefs.titleApp(), v -> prefs.setTitleApp(v)); } });
         }
@@ -1056,6 +1058,25 @@ public class SettingsActivity extends Activity {
                 render();
             })
             .setNeutralButton("حذف المفتاح", (d, w) -> { prefs.setTmdbKey(""); render(); })
+            .setNegativeButton("إلغاء", null).show();
+        in.requestFocus();
+    }
+
+    /** «قوائمي»: the address of the owner's own lists (or from the computer: optimize/saver.sh titlefeed URL) */
+    private void askTitleFeed() {
+        final EditText in = new EditText(this);
+        in.setHint("https://…/manifest.json");
+        in.setSingleLine(true);
+        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        new Dlg(this).setTitle("رابط قوائمي (صيغة إضافات Stremio)").setView(in)
+            .setPositiveButton("حفظ", (d, w) -> {
+                String u = in.getText().toString().trim();
+                if (u.isEmpty()) return;
+                if (!Prefs.titleFeedOk(u)) { toast("اكتب رابطًا يبدأ بـ https://"); return; }
+                prefs.setTitleFeed(u);
+                render();
+            })
+            .setNeutralButton("حذف الرابط", (d, w) -> { prefs.setTitleFeed(""); render(); })
             .setNegativeButton("إلغاء", null).show();
         in.requestFocus();
     }

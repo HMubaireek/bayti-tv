@@ -411,6 +411,14 @@ final class Prefs {
     void setTmdbKey(String v) { sp.edit().putString("tmdbKey", v == null ? "" : v.trim()).apply(); }
     static boolean tmdbKeyOk(String v) { return v != null && v.trim().matches("[A-Za-z0-9._-]{20,400}"); }
 
+    /** «قوائمي»: the address of the owner's own lists for أفلام and مسلسلات, in the Stremio addon format (.../manifest.json); "" = TMDB's only.
+     *  Such an address may hold a token, so it is never printed, like the key */
+    String titleFeed() { return sp.getString("titleFeed", "").trim(); }
+    void setTitleFeed(String v) { sp.edit().putString("titleFeed", v == null ? "" : feedUrl(v)).apply(); }
+    /** the address as it is kept: https, without the manifest's name or a slash at its end */
+    static String feedUrl(String v) { return v.trim().replaceFirst("^stremio://", "https://").replaceFirst("/manifest\\.json$", "").replaceFirst("/+$", ""); }
+    static boolean titleFeedOk(String v) { return v != null && feedUrl(v).matches("https://[A-Za-z0-9][^\\s'\"()<>\\\\#?]{3,400}"); }
+
     // «فتح العناوين في»: the app the «شاهد في …» button of أفلام and مسلسلات opens a title in, at its own page (a deep link):
     // auto = the first of these that is installed; none = no button
     static final String[][] TITLE_APPS = {{"auto", "تلقائي (أول تطبيق مثبّت)"}, {"nuvio", "Nuvio"}, {"stremio", "Stremio"}, {"none", "بدون"}};

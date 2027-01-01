@@ -57,6 +57,7 @@ something about the screensaver, the home screen or the TV, find it in the table
 | no Ramadan countdown / next occasion in the bottom row | المناسبة القادمة | `optimize/saver.sh occasion <on, off>` |
 | fewer tabs on the home screen | التبويبات | `optimize/saver.sh tabs <movies,shows,today, or none>` («الرئيسية» always stays; alone, there is no tab row) |
 | movies and series (the أفلام / مسلسلات tabs) | مفتاح TMDB | they give their own key: `optimize/saver.sh tmdb <KEY>` (`clear` removes it); never print it, never put it in a report or the repo |
+| their own lists (watchlist, tonight's pick, new episodes) in أفلام / مسلسلات | قوائمي | `optimize/saver.sh titlefeed <https address, Stremio addon format>` (`clear` removes it); it may hold a token: never print it, never put it in a report or the repo |
 | «شاهد في …» to open a title in their app | فتح العناوين في | `optimize/saver.sh titleapp <auto, nuvio, stremio, none>` (it opens the title's own page: Nuvio by its IMDb or TMDB id, Stremio by its IMDb id) |
 | the carousel to move on by itself more or less often | تبديل صورة العرض المتحرك كل | `optimize/saver.sh carouselmin <0, 1, 2, 3, 5, 10, 15, 30>` (minutes; 0 = only with the remote) |
 | fewer things on «يومي» | محتوى «يومي» | `optimize/saver.sh board <nextprayer, occasion, prayers, today, matches, verse, wisdom, hourly, forecast, year, stocks, tasks, shows, comma-separated, or all>` |
