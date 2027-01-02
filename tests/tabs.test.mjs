@@ -34,14 +34,16 @@ async function open({ kind = 'movie', rows = (p, page) => page === 1 ? list(100)
       return o ? json(r, o) : r.fulfill({ status: 404, body: '' });
     }
     const p = u.pathname.slice(3);
+    if (p === 'search/keyword') { const w = u.searchParams.get('query'), id = { 'psychological thriller': 11, spy: 21, espionage: 22 }[w];
+      return json(r, { results: [{ id: 999, name: w + ' series' }, ...(id ? [{ id, name: w }] : [])] }); }
     if (p.startsWith('find/')) return json(r, { movie_results: [{ id: 7, title: 'اسم عربي', genre_ids: [] }], tv_results: [] });
     if (p.startsWith('genre/')) return json(r, { genres: [] });
     const one = p.match(/^(movie|tv)\/(\d+)$/);
     if (one) return json(r, title(+one[2]));
     if (gate) await gate;
-    return json(r, { results: rows(p, +u.searchParams.get('page'), u.searchParams.get('language')) });
+    return json(r, { results: rows(p, +u.searchParams.get('page'), u.searchParams.get('language'), u) });
   });
-  if (cache) await ctx.addInitScript(([k, c]) => localStorage.setItem('titles:' + k, JSON.stringify(c)), [kind, cache]);
+  if (cache) await ctx.addInitScript(([k, c]) => localStorage.setItem('rows:' + k, JSON.stringify(c)), [kind, cache]);
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
@@ -84,7 +86,7 @@ for (const kind of ['movie', 'tv']) {   // the focused card holds the right edge
   await p.waitForTimeout(800);
   const before = await state(p);
   go();
-  await p.waitForFunction(() => Date.now() - JSON.parse(localStorage.getItem('titles:movie')).at < 60000);
+  await p.waitForFunction(() => Date.now() - JSON.parse(localStorage.getItem('rows:movie')).at < 60000);
   await p.waitForTimeout(800);
   const after = await state(p);
   check('new lists: the focus stays on its title', before.card === 'T103' && after.card === 'T103' && same(after) && atEdge(after), { before, after, errors });
@@ -148,6 +150,63 @@ const rowsOf = p => p.evaluate(() => DATA.map(r => ({ key: r.key, title: r.title
   await ctx.close();
 }
 
-await browser.close();
+const press = async (p, key, n) => { for (let i = 0; i < n; i++) { await p.keyboard.press(key); await p.waitForTimeout(40); } await p.waitForTimeout(900); };
+const rowState = (p, key) => p.evaluate(k => { const i = DATA.findIndex(r => r.key === k), r = DATA[i], t = r.items.map(x => x.t);
+  return { n: t.length, cards: track.children[i].querySelectorAll('.card').length, twice: t.length - new Set(t).size, end: !!r.end,
+    sameOrder: [...track.children[i].querySelectorAll('.card')].every((c, j) => c.querySelector('.t div').textContent === t[j]) }; }, key);
+{   // TMDB's rows go on while the remote goes on, up to 100, and nothing is shown twice
+  const asked = [];
+  const { p, ctx, errors } = await open({ rows: (path, page) => { if (path.startsWith('trending')) { asked.push(page); return list(100 + 20 * (page - 1)); } return page === 1 ? list(5000) : []; } });
+  const before = await rowState(p, 'trending/movie/week');
+  await press(p, 'ArrowLeft', 45);
+  const s = await state(p), r = await rowState(p, 'trending/movie/week');
+  check('scrolling on: 20 titles at first, more as the row goes', !errors.length && before.n === 20 && r.n > 45 && r.n < 100 && r.cards === r.n && r.sameOrder && !r.twice, { before, r, errors });
+  check('scrolling on: the 46th title everywhere, at the right edge', s.card === 'T145' && same(s) && atEdge(s), s);
+  await press(p, 'ArrowLeft', 70);
+  const e = await state(p), r2 = await rowState(p, 'trending/movie/week');
+  check('scrolling on: 100 titles at most, and the remote stops at the last', r2.n === 100 && e.card === 'T199' && same(e) && atEdge(e) && Math.max(...asked) <= 6, { r2, e, asked });
+  await ctx.close();
+}
+{   // a list of the owner's: its pages by skip=N, its end a 404; a refresh meanwhile does not throw the remote back
+  const feed = { '/me/manifest.json': { catalogs: [{ id: 'watchlist', type: 'movie', name: 'قائمة المشاهدة' }] },
+    '/me/catalog/movie/watchlist.json': { metas: metas(500, 20) }, '/me/catalog/movie/watchlist/skip=20.json': { metas: metas(520, 20) },
+    '/me/catalog/movie/watchlist/skip=40.json': { metas: metas(540, 7) } };
+  const { p, ctx, errors } = await open({ feed });
+  await press(p, 'ArrowLeft', 30);
+  const s = await state(p);
+  await p.evaluate(async () => { AT = 0; await refresh(); });
+  await p.waitForTimeout(700);
+  const s2 = await state(p);
+  check('my lists: the 31st title, and it stays when the lists are refreshed', s.card === 'M530' && same({ ...s, card: 'T530', bill: 'T530' }) && s2.card === 'M530' && atEdge(s2), { s, s2, errors });
+  await press(p, 'ArrowLeft', 30);
+  const e = await state(p), r = await rowState(p, 'mine:watchlist');
+  check('my lists: they end where the list ends', e.card === 'M546' && r.n === 47 && r.end && !r.twice && r.sameOrder && !errors.length, { e, r, errors });
+  await ctx.close();
+}
+{   // a list without pages gives the same titles for every skip: they are not added again
+  const same20 = { metas: metas(500, 20) };
+  const { p, ctx } = await open({ feed: { '/me/manifest.json': { catalogs: [{ id: 'watchlist', type: 'movie', name: 'قائمة' }] },
+    '/me/catalog/movie/watchlist.json': same20, '/me/catalog/movie/watchlist/skip=20.json': same20 } });
+  await press(p, 'ArrowLeft', 25);
+  const r = await rowState(p, 'mine:watchlist'), s = await state(p);
+  check('my lists: a list without pages stays as it is', r.n === 20 && r.end && s.card === 'M519', { r, s });
+  await ctx.close();
+}
+
+{   // the series' rows by mood: each asks for its own, a topic by its number at TMDB, and never too many requests at once
+  const asked = {}, from = {};
+  const { p, ctx, errors } = await open({ kind: 'tv', rows: (path, page, lang, u) => { const q = u.searchParams, k = [q.get('with_original_language'), q.get('with_genres'), q.get('with_keywords'), path].join('/');
+    asked[k] = q; from[k] = from[k] || 1000 * (Object.keys(from).length + 1); return page > 1 ? [] : list(from[k]); } });
+  const r = await rowsOf(p), t = r.map(x => x.title), topics = Object.values(asked).map(q => q.get('with_keywords')).filter(Boolean);
+  check('moods: Arabic comedy, Arabic crime, psychological thrillers and the others are rows of their own',
+    !errors.length && ['كوميديا عربية', 'جريمة وإثارة عربية', 'إثارة نفسية', 'جواسيس ومؤامرات', 'تحقيقات بريطانية', 'وثائقيات'].every(x => t.includes(x)), { t, errors });
+  check('moods: a topic is asked for by the number of that very name; one TMDB does not know is no row', topics.includes('11') && topics.includes('21|22') && !t.includes('قصص حقيقية') && !t.includes('مستقبل مظلم'), { topics, t });
+  check('moods: never more than 8 requests at a time', await p.evaluate(async () => { const real = window.fetch; let now = 0, most = 0;
+    window.fetch = async () => { now++; most = Math.max(most, now); await new Promise(s => setTimeout(s, 20)); now--; return { ok: true, json: async () => ({}) }; };
+    await Promise.all(Array.from({ length: 40 }, () => api('x'))); window.fetch = real; return most === 8 && now === 0 && OUT === 0; }));
+  await ctx.close();
+}
+
+await Promise.race([browser.close(), new Promise(s => setTimeout(s, 5000))]);   // some Chromes never answer the close
 console.log(failed ? `\n${failed} failed` : '\nall tab tests passed');
 process.exit(failed ? 1 : 0);

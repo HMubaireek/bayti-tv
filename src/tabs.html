@@ -112,12 +112,13 @@ const num = n => NF.format(n);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // the rows of each tab, in order: mine(id) a list of «قوائمي» by its id there; tmdb(title, request), and with alone = true only when there
-// are no lists of the owner's. No animation, family, fantasy or musicals, in any of TMDB's rows (DROP)
+// are no lists of the owner's. No animation, family, fantasy or musicals, in any of TMDB's rows (DROP); the series' rows go by mood, and
+// have no news, reality or talk shows. {a topic} in a request is TMDB's number for that keyword, or several (topics)
 const mine = id => ({key: 'mine:' + id, mine: id});
 const tmdb = (title, path, alone = false) => ({key: path, title, path, alone});
 const YEAR_AGO = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
-const DROP = KIND === 'movie' ? [16, 14, 10402, 10751] : [16, 10762, 10751];
-const find = q => `discover/${KIND}?without_genres=${DROP.join()}&${q}`;
+const DROP = KIND === 'movie' ? [16, 14, 10402, 10751] : [16, 10762, 10751, 10763, 10764, 10767];
+const find = (q, ...not) => `discover/${KIND}?without_genres=${[...DROP, ...not].join()}&${q}`;
 const PLAN = KIND === 'movie' ? [
   mine('tonight'), mine('watchlist'), mine('new-digital'),
   tmdb('الأكثر رواجًا هذا الأسبوع', 'trending/movie/week'),
@@ -135,17 +136,35 @@ const PLAN = KIND === 'movie' ? [
   mine('new-episodes'), mine('returning'),
   tmdb('الأكثر رواجًا هذا الأسبوع', 'trending/tv/week'),
   mine('watchlist-top'), mine('short-series'),
+  tmdb('كوميديا عربية', find('with_original_language=ar&with_genres=35&vote_count.gte=3&sort_by=popularity.desc')),
+  tmdb('جريمة وإثارة عربية', find('with_original_language=ar&with_genres=80%7C9648%7C10759&vote_count.gte=3&sort_by=popularity.desc', 35)),
+  tmdb('إثارة نفسية', find('with_keywords={psychological thriller}&vote_count.gte=50&sort_by=popularity.desc')),
   tmdb('جريمة وغموض', find('with_genres=80,9648&vote_count.gte=200&sort_by=vote_average.desc')),
-  tmdb('مسلسلات عربية', find('with_original_language=ar&vote_count.gte=5&sort_by=popularity.desc')),
+  tmdb('قصص حقيقية', find('with_keywords={based on true story}&vote_count.gte=50&sort_by=vote_average.desc', 99)),
+  tmdb('جواسيس ومؤامرات', find('with_keywords={spy|espionage|conspiracy|political thriller}&vote_count.gte=50&sort_by=popularity.desc')),
+  tmdb('تحقيقات بريطانية', find('with_origin_country=GB&with_genres=80&vote_count.gte=50&sort_by=vote_average.desc', 99)),
+  tmdb('كوميديا خفيفة بحلقات قصيرة', find('with_genres=35&with_runtime.lte=35&vote_count.gte=200&sort_by=vote_average.desc')),
+  tmdb('أكشن ومغامرة', find('with_genres=10759&vote_count.gte=200&sort_by=vote_average.desc', 10765)),
+  tmdb('مستقبل مظلم', find('with_keywords={dystopia|post-apocalyptic future}&vote_count.gte=100&sort_by=vote_average.desc')),
+  tmdb('دراما عربية', find('with_original_language=ar&with_genres=18&vote_count.gte=3&sort_by=popularity.desc', 35)),
+  tmdb('جرائم حقيقية', find('with_genres=99,80&vote_count.gte=20&sort_by=popularity.desc')),
+  tmdb('وثائقيات', find('with_genres=99&vote_count.gte=50&sort_by=vote_average.desc', 80)),
   tmdb('تُعرض هذه الأيام', 'tv/on_the_air', true),
   tmdb('الأعلى تقييمًا', 'tv/top_rated'),
   tmdb('دراما', find('with_genres=18&vote_count.gte=200&sort_by=popularity.desc'), true),
-  tmdb('كوميديا', find('with_genres=35&vote_count.gte=200&sort_by=popularity.desc'), true),
 ];
 
 // a v4 read token is a long JWT (eyJ…): it goes in the header; a v3 key goes in the link
 const BEARER = KEY.startsWith('eyJ');
+// at most 8 requests at a time: the rows ask for many, and TMDB refuses too many at once
+let OUT = 0;
+const WAIT = [];
 async function api(path, lang = 'ar'){
+  if(OUT >= 8) await new Promise(go => WAIT.push(go)); else OUT++;
+  try{ return await ask(path, lang); }
+  finally{ const next = WAIT.shift(); if(next) next(); else OUT--; }   // the next one takes this one's place
+}
+async function ask(path, lang){
   const u = API + path + (path.includes('?') ? '&' : '?') + 'language=' + lang + (BEARER ? '' : '&api_key=' + encodeURIComponent(KEY));
   const r = await fetch(u, BEARER ? {headers: {Authorization: 'Bearer ' + KEY, accept: 'application/json'}} : {});
   if(!r.ok) throw new Error('TMDB ' + r.status);
@@ -154,9 +173,9 @@ async function api(path, lang = 'ar'){
 
 // the rows' lists are kept: the tab opens at once with the last ones, then they are refreshed (after 2 hours with «قوائمي», else 6),
 // also when the remote comes back into a page that has been open for long
-const CACHE = 'titles:' + KIND, CACHE_MS = (FEED ? 2 : 6) * 3600 * 1000;
+const CACHE = 'rows:' + KIND, CACHE_MS = (FEED ? 2 : 6) * 3600 * 1000;
 function cached(){ try{ const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); return c && c.rows && c.feed === FEED ? c : null; }catch(e){ return null; } }
-function keep(rows){ try{ localStorage.removeItem('tmdb:' + KIND); localStorage.setItem(CACHE, JSON.stringify({at: Date.now(), feed: FEED, rows})); }catch(e){} }
+function keep(rows){ try{ ['tmdb:', 'titles:'].forEach(k => localStorage.removeItem(k + KIND)); localStorage.setItem(CACHE, JSON.stringify({at: Date.now(), feed: FEED, rows})); }catch(e){} }
 
 // a title: id, k (movie or tv), t its English name, ar the Arabic one, o words, b backdrop, p poster, c a card with the names in it, d year,
 // v rating (from IMDb when tt, its IMDb id, is there; else TMDB's), g genres. A picture is a path at TMDB or a whole address
@@ -179,7 +198,69 @@ async function getJson(u){
   try{ const r = await fetch(u, {signal: stop.signal}); if(!r.ok) throw new Error('lists ' + r.status); return await r.json(); }
   finally{ clearTimeout(t); }
 }
-const before = key => DATA.find(row => row.key === key);   // the row as it was: shown on when its list cannot be read now
+// a row shows 20 titles and grows as the remote nears its end (more), up to 100: first what is left of the pages read (row.rest), then the
+// next page: a list of «قوائمي» from title row.skip (Stremio's skip=N; an empty page or a 404 is its end), one of TMDB's from row.page
+const PAGE = 20, MOST = 100;
+async function minePage(row){
+  const metas = (await getJson(FEED + row.path + (row.skip ? '/skip=' + row.skip : '') + '.json')).metas || [];
+  row.skip += metas.length;
+  if(!metas.length) row.end = true;
+  return metas.map(slimMine).filter(x => x && x.k === KIND && (x.c || x.b || x.p));
+}
+async function tmdbPage(row){
+  const path = await topics(row.key);
+  const page = lang => api(path + (path.includes('?') ? '&' : '?') + 'page=' + row.page, lang).then(j => j.results || []);
+  const [ar, en] = await Promise.all([page('ar'), page('en-US').catch(() => [])]);
+  row.page++;
+  if(!ar.length) row.end = true;
+  return slimAll(ar, en);
+}
+const slimAll = (ar, en) => { const by = new Map(en.map(x => [x.id, x])); return ar.map(x => slim(x, by.get(x.id)))
+  .filter(x => !x.ad && (x.b || x.p) && x.t && !x.g.some(g => DROP.includes(g))); };
+// {spy|espionage} in a request: TMDB's numbers of the keywords with these very names, any of them; looked up once and kept
+let TOPICS = null;
+async function topics(path){
+  const m = /\{(.+?)\}/.exec(path);
+  if(!m) return path;
+  if(!TOPICS) try{ TOPICS = JSON.parse(localStorage.getItem('topics') || '{}') || {}; }catch(e){ TOPICS = {}; }
+  const ids = await Promise.all(m[1].split('|').map(async w => {
+    if(!TOPICS[w]){
+      const k = ((await api('search/keyword?query=' + encodeURIComponent(w), 'en-US')).results || []).find(x => x.name.toLowerCase() === w);
+      if(k){ TOPICS[w] = k.id; try{ localStorage.setItem('topics', JSON.stringify(TOPICS)); }catch(e){} }
+    }
+    return TOPICS[w];
+  }));
+  if(!ids.some(Boolean)) throw new Error('no such topic');   // without a number TMDB would answer with everything
+  return path.replace(m[0], ids.filter(Boolean).join('%7C'));
+}
+const name = x => x.t.toLowerCase() + '|' + x.d;
+async function more(row){
+  if(row.busy || row.end || row.items.length >= MOST || Date.now() < (row.again || 0)) return;
+  row.busy = true;
+  const own = row.key.startsWith('mine:');
+  // not one the row has already; in TMDB's rows, not one that is anywhere in the page
+  const fresh = list => { const seen = new Set((own ? [row] : DATA).flatMap(o => o.items.map(name))); return list.filter(x => !seen.has(name(x)) && seen.add(name(x))); };
+  try{
+    let got = fresh(row.rest || []);
+    row.rest = [];
+    for(let i = 0; i < 4 && !got.length && !row.end; i++){
+      const n = await (own ? minePage(row) : tmdbPage(row));
+      got = fresh(n);
+      if(own && n.length && !got.length) row.end = true;   // a list without pages gives its first one again
+    }
+    const r = DATA.indexOf(row);
+    if(r >= 0 && got.length){   // (new lists may have taken the row's place meanwhile)
+      const add = got.slice(0, Math.min(PAGE, MOST - row.items.length));
+      row.rest = got.slice(add.length);
+      row.items.push(...add);
+      track.children[r].querySelector('.strip').insertAdjacentHTML('beforeend', add.map(cardHtml).join(''));
+    }
+  }catch(e){
+    if(/ 404$/.test(e.message)) row.end = true; else row.again = Date.now() + 5000;   // no answer: again at a press 5 seconds on
+  }
+  row.busy = false;
+}
+const before = key => { const row = DATA.find(o => o.key === key); return row && {...row, busy: false}; };   // the row as it was: shown on when its list cannot be read now
 async function myRows(){
   if(!FEED) return [];
   try{
@@ -191,21 +272,22 @@ async function myRows(){
     const rows = await Promise.all(want.map(async c => {
       const key = 'mine:' + c.id;
       try{
-        const j = await getJson(`${FEED}/catalog/${c.type}/${encodeURIComponent(c.id)}.json`);
-        return {key, title: String(c.name || c.id), items: (j.metas || []).map(slimMine).filter(x => x && x.k === KIND && (x.c || x.b || x.p)).slice(0, 20)};
+        const row = {key, title: String(c.name || c.id), path: `/catalog/${c.type}/${encodeURIComponent(c.id)}`, skip: 0, items: []};
+        const all = await minePage(row);
+        row.items = all.slice(0, PAGE);
+        row.rest = all.slice(PAGE);
+        return row;
       }catch(e){ return before(key); }
     }));
     return rows.filter(row => row && row.items.length >= (row.key === 'mine:tonight' || row.key === 'mine:new-episodes' ? 1 : 3));
-  }catch(e){ return DATA.filter(row => row.key.startsWith('mine:')); }
+  }catch(e){ return DATA.filter(row => row.key.startsWith('mine:')).map(row => before(row.key)); }
 }
 async function tmdbRow(p){
-  const page = (n, lang) => api(p.path + (p.path.includes('?') ? '&' : '?') + 'page=' + n, lang).then(j => j.results || []);
   const none = () => [];
   try{   // the first page in Arabic is the row; the second, and the English names, are added when they come
+    const path = await topics(p.path), page = (n, lang) => api(path + (path.includes('?') ? '&' : '?') + 'page=' + n, lang).then(j => j.results || []);
     const [a1, a2, e1, e2] = await Promise.all([page(1, 'ar'), page(2, 'ar').catch(none), page(1, 'en-US').catch(none), page(2, 'en-US').catch(none)]);
-    const en = new Map([...e1, ...e2].map(x => [x.id, x]));
-    return {key: p.path, title: p.title, items: [...a1, ...a2].map(x => slim(x, en.get(x.id)))
-      .filter(x => !x.ad && (x.b || x.p) && x.t && !x.g.some(g => DROP.includes(g)))};
+    return {key: p.path, title: p.title, page: a2.length ? 3 : 2, items: slimAll([...a1, ...a2], [...e1, ...e2])};
   }catch(e){ return before(p.path); }
 }
 async function loadRows(){
@@ -213,10 +295,17 @@ async function loadRows(){
   const plan = PLAN.filter(p => p.path && !(p.alone && own.length));
   const rows = new Map((await Promise.all(plan.map(tmdbRow))).filter(Boolean).map(row => [row.key, row]));
   // a title shows once: in the owner's lists, which stay whole, else in the first of TMDB's rows that has it
-  const name = x => x.t.toLowerCase() + '|' + x.d, seen = new Set(own.flatMap(row => row.items.map(name)));
+  const seen = new Set(own.flatMap(row => row.items.map(name)));
   for(const p of plan){
     const row = rows.get(p.key);
-    if(row) row.items = row.items.filter(x => !seen.has(name(x)) && seen.add(name(x))).slice(0, 20);
+    if(!row) continue;
+    const left = list => list.filter((x, i, l) => !seen.has(name(x)) && l.findIndex(y => name(y) === name(x)) === i);
+    let all = left([...row.items, ...(row.rest || [])]);
+    // the rows above have most of it: two pages more, so that the row is not left with a few
+    for(let i = 0; i < 2 && all.length < 12 && row.page && !row.end; i++) try{ all = left([...all, ...await tmdbPage(row)]); }catch(e){ break; }
+    row.items = all.slice(0, PAGE);
+    row.rest = all.slice(PAGE);
+    row.items.forEach(x => seen.add(name(x)));
   }
   const named = new Set(PLAN.map(p => p.key));
   return [...own.filter(row => !named.has(row.key)), ...PLAN.map(p => p.mine ? own.find(row => row.key === p.key) : rows.get(p.key))]
@@ -231,13 +320,14 @@ async function loadGenres(){
 // ---- drawing
 let DATA = [], R = 0, C = [], MOVED = false;   // the rows, the focused row, the focused card of each row, whether the remote has moved
 const track = document.getElementById('track'), info = document.getElementById('info');
+function cardHtml(x){
+  const img = x.b ? pic(x.b, 'w300') : pic(x.p, 'w342');
+  return `<div class="card${img ? '' : ' noimg'}" style="${img ? `background-image:url('${img}')` : ''}"><div class="t"><div dir="auto">${esc(x.t)}</div>${
+    x.ar ? `<div class="ar2" dir="auto">${esc(x.ar)}</div>` : ''}</div>${x.c ? `<div class="art" style="background-image:url('${x.c}')"></div>` : ''}</div>`;
+}
 function draw(){
   track.innerHTML = DATA.map((row, i) => `<section class="row" data-r="${i}"><h2>${esc(row.title)}</h2><div class="strip">`
-    + row.items.map(x => {
-        const img = x.b ? pic(x.b, 'w300') : pic(x.p, 'w342');
-        return `<div class="card${img ? '' : ' noimg'}" style="${img ? `background-image:url('${img}')` : ''}"><div class="t"><div dir="auto">${esc(x.t)}</div>${
-          x.ar ? `<div class="ar2" dir="auto">${esc(x.ar)}</div>` : ''}</div>${x.c ? `<div class="art" style="background-image:url('${x.c}')"></div>` : ''}</div>`;
-      }).join('') + '</div></section>').join('');
+    + row.items.map(cardHtml).join('') + '</div></section>').join('');
   C = DATA.map((_, i) => C[i] || 0);
   focus(false);
 }
@@ -246,24 +336,30 @@ function focus(move = true){
   if(!rows.length) return;
   track.classList.toggle('still', !move);
   R = Math.max(0, Math.min(R, rows.length - 1));
+  const on = track.querySelector('.card.f');
+  if(on) on.classList.remove('f');
   [...rows].forEach((row, i) => {
     row.classList.toggle('cur', i === R);
-    const cards = row.querySelectorAll('.card');
+    if(move && i !== R) return;   // a press moves one row only: the rows can be long
+    const strip = row.querySelector('.strip'), cards = strip.children;
     C[i] = Math.max(0, Math.min(C[i], cards.length - 1));
-    cards.forEach((c, k) => c.classList.toggle('f', i === R && k === C[i]));
+    if(i === R && cards.length) cards[C[i]].classList.add('f');
     // the focused card holds the right edge: the strip moves right by the cards before it (RTL: a positive shift). Their places in
     // the layout, not on the screen: a card still growing or shrinking measures up to 12% wider, which put the next card at the edge
     const shift = cards.length ? cards[0].offsetLeft - cards[C[i]].offsetLeft : 0;
-    row.querySelector('.strip').style.transform = `translateX(${shift}px)`;
+    strip.style.transform = `translateX(${shift}px)`;
   });
   track.style.transform = `translateY(${-rows[R].offsetTop}px)`;
   billboard(DATA[R].items[C[R]]);
+  if(move && C[R] >= DATA[R].items.length - 8) more(DATA[R]);   // six or seven cards are on the screen
 }
 
 // new lists in place of those on the screen: both change together (keys, billboard and details read DATA, the cards are drawn from it),
 // and each row, and the focus, stay on the title they were on where the new lists still have it
 function renew(rows){
   const old = DATA, at = C, r = old[R];
+  // the remote is past a row's first 20: the row stays as it is this time, and does not jump back
+  if(MOVED) rows = rows.map(row => { const i = old.findIndex(o => o.key === row.key); return i >= 0 && at[i] >= row.items.length ? old[i] : row; });
   C = rows.map(row => {
     const i = MOVED ? old.findIndex(o => o.key === row.key) : -1;
     if(i < 0) return 0;

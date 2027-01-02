@@ -2918,7 +2918,9 @@ for (const panel of ['shows', 'prayers', 'forecast', 'hourly', 'prayerrow', 'mat
   let gone = await p.evaluate(() => localStorage.getItem('forecast:5.000,6.000'));
   // Chromium writes the storage out a moment after the page's own writes (the known flake of this file, see carry()): the pruning is idempotent,
   // so a boot that raced the write is followed by up to two more; a pruning that does not work leaves the key every time
+  // (that boot took the copy for one used just now: it is made two weeks old again, or no later boot could drop it)
   for (let again = 0; again < 2 && gone !== null; again++) {
+    await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('lsSeen') || '{}'); o['forecast:5.000,6.000'] = Date.now() - 15 * 864e5; localStorage.setItem('lsSeen', JSON.stringify(o)); });
     await p.waitForTimeout(500); await carry(p); await p.goto('about:blank');
     await p.goto(page('tv.html') + '#gap=0&lat=21.5433&lon=39.1728&panel=hourly&cardstyle=dark1&teams=');
     await p.waitForTimeout(500);
