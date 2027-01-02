@@ -429,7 +429,9 @@ async function openDetails(x){
     const d = await api(x.k + '/' + id + '?append_to_response=videos,credits,external_ids&include_video_language=ar,en');
     if(DET && DET.x === x){
       const vids = (d.videos && d.videos.results || []).filter(v => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'));
-      DET.trailer = vids.length ? (vids.find(v => v.iso_639_1 === 'ar') || vids[0]).key : null;
+      // a trailer before a teaser, then an Arabic one, then an official one
+      const good = v => (v.type === 'Trailer' ? 4 : 0) + (v.iso_639_1 === 'ar' ? 2 : 0) + (v.official ? 1 : 0);
+      DET.trailer = vids.length ? vids.reduce((a, b) => good(b) > good(a) ? b : a).key : null;
       if(!d.overview){ try{ d.overview = (await api(x.k + '/' + id, 'en-US')).overview; }catch(e){} }
       if(!DET || DET.x !== x) return;
       DET.d = d;

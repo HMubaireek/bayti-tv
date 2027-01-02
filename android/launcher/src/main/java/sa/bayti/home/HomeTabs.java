@@ -591,16 +591,18 @@ final class HomeTabs {
             a.runOnUiThread(() -> HomeTabs.this.watch(kind, tmdbId == null ? "" : tmdbId, imdbId));
         }
         @JavascriptInterface public void toTabs() { a.runOnUiThread(HomeTabs.this::toTabs); }
-        /** a YouTube trailer: the TV's YouTube app (or what answers YouTube links, like SmartTube) */
+        /**
+         * a YouTube trailer, in the TV's YouTube app; without it, in what answers YouTube links (SmartTube). By its web address:
+         * YouTube for TV opens on vnd.youtube:ID but goes on with what it played last, not that video (seen on a Sony, Android 12)
+         */
         @JavascriptInterface public void trailer(String id) {
             if (id == null || !id.matches("[A-Za-z0-9_-]{6,20}")) return;
             a.runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
-                    a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:" + id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    a.startActivity(new Intent(i).setPackage("com.google.android.youtube.tv"));
                 } catch (RuntimeException e) {
-                    try {
-                        a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    } catch (RuntimeException ignored) { }
+                    try { a.startActivity(i); } catch (RuntimeException ignored) { }
                 }
             });
         }
