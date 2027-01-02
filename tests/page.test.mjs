@@ -3319,11 +3319,47 @@ for (const [width, height] of [[1920, 1080], [960, 540]]) {
   await ctx.close();
 }
 {
+  const { p, ctx, errors } = await open('tv.html', 'board=1&boardcards=verse,prayers,occasion', { width: 960, height: 540 });
+  const state = () => p.evaluate(() => ({cards: [...document.querySelectorAll('.bcd')].map(e => e.dataset.k), on: document.querySelector('.bcd.f').dataset.k,
+    shown: CARDS.filter(c => getComputedStyle(c.el).visibility === 'visible').map(c => c.kind), lit: document.documentElement.classList.contains('bact')}));
+  const first = await state();
+  check('«يومي»: only the chosen cards, in the chosen order, the first one focused',
+    !errors.length && JSON.stringify(first.cards) === '["verse","prayers","occasion"]' && first.on === 'verse' && first.shown.join() === 'verse', JSON.stringify(first) + errors.join('; '));
+  const seen = [];
+  for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowRight']) { await p.keyboard.press(key); seen.push((await state()).on); }
+  check('«يومي»: Left is the next card, Right the one before, and both stop at the ends',
+    seen.join() === 'verse,prayers,occasion,occasion,prayers', seen.join());
+  const up = await p.evaluate(() => { let n = 0; window.Bayti = {toTabs: () => n++}; baytiActive(true); const a = document.documentElement.classList.contains('bact');
+    dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp'})); baytiActive(false); const b = document.documentElement.classList.contains('bact'); baytiShow();
+    return {n, a, b, on: document.querySelector('.bcd.f').dataset.k}; });
+  check('«يومي»: Up goes to the tabs, the card is lit only while the page has the remote, and the tab opens at its first card',
+    up.n === 1 && up.a && !up.b && up.on === 'verse', JSON.stringify(up));
+  await ctx.close();
+}
+{   // the settings list what was chosen in their own order: that is not a choice of order, and the day's order is used
   const { p, ctx, errors } = await open('tv.html', 'board=1&boardcards=occasion,prayers,verse', { width: 960, height: 540 });
-  const r = await p.evaluate(() => ({cards: CONFIG.cards, cols: getComputedStyle(document.querySelector('.mid')).columnCount,
-    prayer: getComputedStyle(document.querySelector('.p-prayer')).display, occ: getComputedStyle(document.querySelector('.p-mid')).display}));
-  check('«يومي»: only the chosen cards, in columns at the TV\'s 960 px, the next prayer left out when it is not chosen',
-    !errors.length && JSON.stringify(r.cards) === '["prayers","verse"]' && r.cols === '3' && r.prayer === 'none' && r.occ !== 'none', JSON.stringify(r) + errors.join('; '));
+  const r = await p.evaluate(() => [...document.querySelectorAll('.bcd')].map(e => e.dataset.k).join());
+  check("«يومي»: chosen in the settings' own order: the day's order, the prayer first", !errors.length && r === 'prayers,verse,occasion', r + errors.join('; '));
+  await ctx.close();
+}
+for (const extra of ['', '&digits=latin&hideprayers=asr,isha', '&tasks=' + encodeURIComponent('شراء الخبز\nموعد طويل الاسم جدا يوم الأحد الساعة الرابعة عصرا مع العائلة كلها\nدفع الفاتورة\nسقي الزرع\nاتصال')]) {
+  const { p, ctx, errors } = await open('tv.html', 'board=1' + extra, { width: 960, height: 540 });
+  const r = await p.evaluate(async () => {
+    await document.fonts.ready;
+    const bad = [], n = document.querySelectorAll('.bcd').length, top = document.querySelector('.brw').getBoundingClientRect().top;
+    for (let i = 0; i < n; i++) {
+      const f = document.querySelector('.bcd.f'), on = document.querySelector('.week.on'), b = document.querySelector('.btx b');
+      if (on && on.getBoundingClientRect().bottom > top + 1) bad.push(f.dataset.k + ': over the cards');
+      if (b && b.scrollWidth > b.clientWidth + 1) bad.push(f.dataset.k + ': headline cut');
+      if (/undefined|NaN|null/.test(f.textContent + document.querySelector('.btx').textContent)) bad.push(f.dataset.k + ': ' + f.textContent);
+      document.querySelector('.brw').style.transition = f.style.transition = 'none';
+      const x = f.getBoundingClientRect(); if (x.left < 0 || x.right > innerWidth) bad.push(f.dataset.k + ': off the screen');
+      dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft'}));
+    }
+    return {n, bad};
+  });
+  check(`«يومي» with every card (${extra.slice(0, 20) || 'as it comes'}): each fits over the row, is on the screen when focused, and has real words`,
+    !errors.length && r.n >= 8 && !r.bad.length, JSON.stringify(r) + errors.join('; '));
   await ctx.close();
 }
 
