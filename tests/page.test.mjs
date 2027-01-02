@@ -3323,29 +3323,49 @@ for (const [width, height] of [[1920, 1080], [960, 540]]) {
   const state = () => p.evaluate(() => ({cards: [...document.querySelectorAll('.bcd')].map(e => e.dataset.k), on: document.querySelector('.bcd.f').dataset.k,
     shown: CARDS.filter(c => getComputedStyle(c.el).visibility === 'visible').map(c => c.kind), lit: document.documentElement.classList.contains('bact')}));
   const first = await state();
-  check('«يومي»: only the chosen cards, in the chosen order, the first one focused',
-    !errors.length && JSON.stringify(first.cards) === '["verse","prayers","occasion"]' && first.on === 'verse' && first.shown.join() === 'verse', JSON.stringify(first) + errors.join('; '));
+  check('«يومي»: «نظرة سريعة» first and focused, then only the chosen cards, in the chosen order',
+    !errors.length && JSON.stringify(first.cards) === '["glance","verse","prayers","occasion"]' && first.on === 'glance' && !first.shown.length, JSON.stringify(first) + errors.join('; '));
   const seen = [];
-  for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowRight']) { await p.keyboard.press(key); seen.push((await state()).on); }
+  for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowRight']) { await p.keyboard.press(key); seen.push((await state()).on); }
   check('«يومي»: Left is the next card, Right the one before, and both stop at the ends',
-    seen.join() === 'verse,prayers,occasion,occasion,prayers', seen.join());
+    seen.join() === 'glance,verse,prayers,occasion,occasion,prayers', seen.join());
   const up = await p.evaluate(() => { let n = 0; window.Bayti = {toTabs: () => n++}; baytiActive(true); const a = document.documentElement.classList.contains('bact');
     dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp'})); baytiActive(false); const b = document.documentElement.classList.contains('bact'); baytiShow();
     return {n, a, b, on: document.querySelector('.bcd.f').dataset.k}; });
   check('«يومي»: Up goes to the tabs, the card is lit only while the page has the remote, and the tab opens at its first card',
-    up.n === 1 && up.a && !up.b && up.on === 'verse', JSON.stringify(up));
+    up.n === 1 && up.a && !up.b && up.on === 'glance', JSON.stringify(up));
   await ctx.close();
 }
 {   // the settings list what was chosen in their own order: that is not a choice of order, and the day's order is used
   const { p, ctx, errors } = await open('tv.html', 'board=1&boardcards=occasion,prayers,verse', { width: 960, height: 540 });
   const r = await p.evaluate(() => [...document.querySelectorAll('.bcd')].map(e => e.dataset.k).join());
-  check("«يومي»: chosen in the settings' own order: the day's order, the prayer first", !errors.length && r === 'prayers,verse,occasion', r + errors.join('; '));
+  check("«يومي»: chosen in the settings' own order: the day's order, the prayer first", !errors.length && r === 'glance,prayers,verse,occasion', r + errors.join('; '));
   await ctx.close();
 }
 for (const extra of ['', '&digits=latin&hideprayers=asr,isha', '&tasks=' + encodeURIComponent('شراء الخبز\nموعد طويل الاسم جدا يوم الأحد الساعة الرابعة عصرا مع العائلة كلها\nدفع الفاتورة\nسقي الزرع\nاتصال')]) {
   const { p, ctx, errors } = await open('tv.html', 'board=1' + extra, { width: 960, height: 540 });
   const r = await p.evaluate(async () => {
     await document.fonts.ready;
+    NEXT_LIST = {'136013': []}; HOURLY = Array.from({length: 30}, (_, i) => ({t: new Date(Date.now() + (3 + i) * 3600e3).toISOString().slice(0, 13) + ':00', temp: 30 - i % 9, code: 0}));
+    FORECAST = [0, 1, 2, 3, 4].map(i => ({date: cityToday(Date.now() + i * 864e5), code: [0, 3, 61, 2, 45][i], hi: 30 + i, lo: 20}));
+    [['2222', 26.44, 26.28], ['7010', 40.98, 40.7], ['2050', 20.8, 20.94]].forEach(([k, p, v]) => { CONFIG.stocks.includes(k) || CONFIG.stocks.push(k); STOCKS[k] = {p, v, t: Date.now(), c: [v, p], s: [v, p]}; });
+    paintBoard();
+    const look = () => {   // what «نظرة سريعة» says; each part whole, on the screen and clear of the others
+      const parts = [...document.querySelectorAll('.gh,.gpt,.gft,.gln,.gdt,.gmid>div')], box = parts.map(e => e.getBoundingClientRect()), name = e => e.className || 'sky', bad = [];
+      parts.forEach((e, i) => {
+        const r = box[i];
+        if (r.left < 0 || r.right > innerWidth || r.top < innerHeight * .15 || r.bottom > innerHeight) bad.push(name(e) + ' off the screen');
+        parts.slice(i + 1).forEach((o, j) => { const q = box[i + 1 + j]; if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1 && !(name(e).startsWith('gpt') && name(o).startsWith('gpt'))) bad.push(name(e) + ' over ' + name(o)); });
+      });
+      document.querySelectorAll('.gft,.gft>div,.gh,.gln,.gdt').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(name(e) + ' cut'); });
+      const small = [...document.querySelectorAll('.gbx *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => parseFloat(getComputedStyle(e).fontSize));
+      return {bad, size: Math.min(...small), dots: document.querySelectorAll('.gdt i').length, text: document.querySelector('.gbx').innerText.replace(/\s+/g, ' ')};
+    };
+    const glance = look(), real = focusGames;
+    focusGames = () => [{idEvent: '1', idHomeTeam: '136013', idAwayTeam: '2', strHomeTeam: 'Al-Hilal', strAwayTeam: 'Brighton and Hove Albion', intHomeScore: '2', intAwayScore: '1', strStatus: '2H', strProgress: '67', strTimestamp: new Date(Date.now() - 80 * 60e3).toISOString().slice(0, 19)}];
+    paintBoard();
+    glance.live = look();
+    focusGames = real; paintBoard();
     const bad = [], n = document.querySelectorAll('.bcd').length, top = document.querySelector('.brw').getBoundingClientRect().top;
     for (let i = 0; i < n; i++) {
       const f = document.querySelector('.bcd.f'), on = document.querySelector('.week.on'), b = document.querySelector('.btx b');
@@ -3356,10 +3376,15 @@ for (const extra of ['', '&digits=latin&hideprayers=asr,isha', '&tasks=' + encod
       const x = f.getBoundingClientRect(); if (x.left < 0 || x.right > innerWidth) bad.push(f.dataset.k + ': off the screen');
       dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft'}));
     }
-    return {n, bad};
+    return {n, bad, glance, left: document.documentElement.classList.contains('bgla')};
   });
   check(`«يومي» with every card (${extra.slice(0, 20) || 'as it comes'}): each fits over the row, is on the screen when focused, and has real words`,
     !errors.length && r.n >= 8 && !r.bad.length, JSON.stringify(r) + errors.join('; '));
+  const g = r.glance;
+  check(`«نظرة سريعة» (${extra.slice(0, 20) || 'as it comes'}): every card's facts at once, each whole and clear of the others, no text under 11 px, gone on the other cards`,
+    !g.bad.length && g.size >= 11 && g.dots === r.n && !r.left && ['صافولا', 'المغرب', 'الآن'].every(w => g.text.includes(w)) && !/undefined|NaN|null/.test(g.text), JSON.stringify(g));
+  check(`«نظرة سريعة» (${extra.slice(0, 20) || 'as it comes'}): a live match with its score`,
+    !g.live.bad.length && g.live.text.split('مباشر').length === 2 && /[2٢].*[1١]/.test(g.live.text) && !/undefined|NaN|null/.test(g.live.text), JSON.stringify(g.live));
   await ctx.close();
 }
 

@@ -78,6 +78,26 @@ for (const kind of ['movie', 'tv']) {   // the focused card holds the right edge
   check(`${kind}: 5 quick presses back: the 8th title, at the right edge`, s.card === 'T107' && same(s) && atEdge(s), s);
   await ctx.close();
 }
+{   // «الإعلان»: the film's own trailer, not a teaser or a clip, and its id is what the launcher is given
+  const { p, ctx, errors } = await open();
+  const r = await p.evaluate(async () => {
+    const v = (key, type, o = {}) => ({ key, type, site: 'YouTube', iso_639_1: 'en', ...o }), out = [], sent = [];
+    B.trailer = id => sent.push(id);
+    for (const results of [[v('teaser0001', 'Teaser', { official: true }), v('clip000001', 'Clip'), v('trailer001', 'Trailer'), v('trailer002', 'Trailer', { official: true })],
+      [v('teaser0002', 'Teaser', { iso_639_1: 'ar' }), v('trailer003', 'Trailer', { official: true }), v('trailer004', 'Trailer', { iso_639_1: 'ar' })],
+      [v('teaser0003', 'Teaser')], [v('vimeo00001', 'Trailer', { site: 'Vimeo' })]]) {
+      api = async () => ({ overview: 'x', videos: { results } });
+      await openDetails({ k: 'movie', id: 5, t: 'T' });
+      out.push(DET.trailer);
+      const b = detButtons().find(b => b.label.includes('الإعلان')); if (b) b.run();
+      closeDetails();
+    }
+    return { out, sent };
+  }).catch(e => String(e));
+  check('trailer: an official trailer before a teaser, an Arabic one first, a teaser only when there is no other', !errors.length
+    && JSON.stringify(r.out) === '["trailer002","trailer004","teaser0003",null]' && r.sent.join() === 'trailer002,trailer004,teaser0003', { r, errors });
+  await ctx.close();
+}
 {   // the lists kept from last time are shown, then TMDB's new ones come, one title further along
   let go, asked = 0; const gate = new Promise(s => go = s);
   const { p, ctx, errors } = await open({ gate, rows: (p, page) => page > 1 ? [] : list(p.startsWith('trending') ? 99 : 1000 * ++asked),
