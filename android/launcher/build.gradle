@@ -59,6 +59,9 @@ def copyWeb = tasks.register('copyWeb', Copy) {
     from('../../dist') { include 'tv.html'; into 'web' }
     from('../../src') { include 'tabs.html'; into 'web' }   // «أفلام» and «مسلسلات» (HomeTabs)
     from('../../assets/fonts') { include '*.woff2'; into 'fonts' }
+    // the photos behind «يومي»'s cards (BOARD_PHOTO in src/template.html), answered by HomeTabs
+    from('../../photos') { include((file('../../src/template.html').getText('UTF-8') =~ /(?s)const BOARD_PHOTO = \{(.*?)\};/)[0][1].findAll(/'[\w-]{11}'/).collect { it[1..-2] + '.jpg' }); into 'board' }
+    inputs.file('../../src/template.html')
     into "$buildDir/generated/web"
 }
 preBuild.dependsOn copyWeb

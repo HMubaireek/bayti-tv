@@ -47,24 +47,63 @@
   html.widget .mid.n2,html.widget .mid.n3{grid-template-columns:minmax(0,560fr) minmax(0,540fr)}
   html.widget .mid .week.w3{grid-column:1/-1}
   html.widget .week{width:100%}
-  /* «يومي» (#board=1): the next prayer and the next occasion, then every card in three columns; the page scrolls under the launcher's
-     tab row (the top padding) */
-  html.board,html.board body{overflow-y:auto;height:auto}
-  html.board .stage{display:flex;flex-direction:column;gap:2.4vh;padding:15vh 3.6vw 8vh;height:auto;min-height:100vh}
-  html.board .bottom{display:flex;order:-1;gap:4vw;justify-content:flex-start;align-items:flex-start;border:0;padding:0}
-  html.board .bottom .p-match{display:none}
-  html.board .bottom .panel{background:rgba(12,18,14,.55);border:1px solid rgba(var(--gold-rgb),.22);border-radius:18px;
-    padding:2.2vh 1.8vw;min-width:22vw}
-  /* the cards flow down columns like a masonry wall (no holes beside a short card), three on a wide screen, two, then one; a little
-     larger than on the home screen, to read from the sofa */
-  html.board .mid,html.board .mid.n2,html.board .mid.n3{display:block;column-count:3;column-gap:1.8vw}
-  @media (max-width:860px){html.board .mid,html.board .mid.n2,html.board .mid.n3{column-count:2}}   /* the TV lays pages out 960 wide */
-  @media (max-width:540px){html.board .mid,html.board .mid.n2,html.board .mid.n3{column-count:1}}
-  html.board .mid .week{break-inside:avoid;display:block;width:100%;margin:0 0 1.8vw;--z:1.12;background-color:rgba(6,14,10,.78)}
-  html.board .mid .week.w3{grid-column:auto}
-  html.board .bottom{flex-wrap:wrap}
-  html.board .bottom .panel{flex:1 1 0;min-width:18vw}
-  html.board .bottom .panel .big{font-size:clamp(20px,2.1vw,44px)}
+  /* «يومي» (#board=1): like «أفلام»: a photo with the focused card's headline and details over it, and the cards in one row under it.
+     Opaque: the launcher fades it over the page before it */
+  html.board,html.board body{background:#0b0b0c}
+  html.board .stage{display:block;height:100vh;padding:17vh 5vw 0;overflow:hidden}
+  .bph{position:fixed;top:0;right:0;left:0;height:72vh;background-size:cover;background-position:center;opacity:0;transition:opacity .5s ease}
+  .bph.on{opacity:1}
+  .bsh{position:fixed;top:0;right:0;left:0;height:72.2vh;
+    background:linear-gradient(270deg,#0b0b0c,rgba(11,11,12,.8) 34%,rgba(11,11,12,.12) 76%),linear-gradient(0deg,#0b0b0c,rgba(11,11,12,0) 46%),
+      linear-gradient(180deg,rgba(11,11,12,.75),rgba(11,11,12,0) 26%)}
+  .btx{position:relative;width:54vw}
+  .btx small{display:block;font-size:1.6vw;line-height:1.4;font-weight:500;color:var(--gold)}
+  .btx b{display:block;width:100%;font-family:'TajawalDisplay','Tajawal',sans-serif;font-size:calc(5.4vw*var(--k,1));line-height:1.28;font-weight:700;color:#FFFDF6;white-space:nowrap}
+  .btx b.wrap{white-space:normal}
+  .btx p{margin-top:.9vh;font-size:2.1vw;line-height:1.35;color:#E4DCCB}
+  .btx p i{display:inline-block;font-style:normal;font-size:.72em;color:#B9AE96;margin-inline-start:.9em}
+  html.board .mid,html.board .mid.n2,html.board .mid.n3{display:block;position:relative;width:44vw;margin-top:2.2vh}
+  html.board .mid .week{position:absolute;top:0;right:0;width:100%;margin:0;padding:0;background:none;border:0;border-radius:0;visibility:hidden}
+  html.board .mid .week.on{visibility:visible}
+  html.board .mid .week .hd{display:none}
+  html.board .mid .week.q{width:128%}
+  html.board .week li{font-size:calc(1.7vw*var(--z,1));border-color:rgba(255,255,255,.12)}
+  html.board .week li.stk{display:grid;grid-template-columns:minmax(0,1fr) 5em 4.2em 5em;padding:.5vh 0}
+  html.board .week li.stk .px,html.board .week li.stk .chg{min-width:0}
+  html.board .week li.hrs.d5{grid-template-columns:repeat(5,minmax(0,1fr))}
+  html.board .week li.hrs .lo{font-size:.8em;color:#A59B88}
+  html.board .week li.quote{font-size:calc(3vw*var(--z,1));line-height:1.6}
+  html.board .week li.quote.quran{font-size:calc(2.5vw*var(--z,1));line-height:1.9}
+  html.board .week li.quote.hadith{font-size:calc(2.3vw*var(--z,1))}
+  html.board .week li.src{font-size:1.6vw}
+  html.board .week li.yr .yn,html.board .week li.yr .yt{display:none}
+  /* the day's prayers as one line, gold up to now */
+  html.board .week ul.pgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;padding:0}
+  html.board .week ul.pgrid li,html.board .week ul.pgrid li:last-child{position:relative;border:0;border-radius:0;background:none;padding:2.6vw 0 0;font-size:calc(1.7vw*var(--z,1));color:#F6EFE0;gap:.1em}
+  html.board .week ul.pgrid li::before{content:'';position:absolute;top:.55vw;right:0;left:0;height:2px;background:rgba(255,255,255,.3)}
+  html.board .week ul.pgrid li:first-child::before{right:50%}
+  html.board .week ul.pgrid li:last-child::before{left:50%}
+  html.board .week ul.pgrid li.past::before{background:var(--gold-hi)}
+  html.board .week ul.pgrid li::after{content:'';position:absolute;top:0;left:50%;width:1.25vw;height:1.25vw;margin-left:-.62vw;border-radius:50%;background:#0b0b0c;border:2px solid var(--gold-hi)}
+  html.board .week ul.pgrid li.past::after{background:var(--gold-hi)}
+  html.board .week ul.pgrid li.past{color:#D9CFBA}
+  html.board .week ul.pgrid li .dt,html.board .week ul.pgrid li.past .dt{font-size:.84em;color:#C3B8A2}
+  html.board .week ul.pgrid li.next{color:#fff}
+  html.board .week ul.pgrid li.next span:first-child{font-weight:700}
+  html.board .week ul.pgrid li.next .dt{color:var(--gold-hi)}
+  .brw{position:fixed;top:69vh;right:5vw;left:5vw;display:flex;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+  .bcd{flex:0 0 calc((100% - 6.25vw)/6);height:23.7vh;border-radius:1.25vw;background:#1d1d20;border:2px solid transparent;padding:1.9vh 1.3vw 1.5vh;color:#C3B8A2;font-size:1.36vw;line-height:1.35;
+    display:flex;flex-direction:column;justify-content:space-between;transition:transform .22s ease,background-color .22s ease,color .22s ease}
+  .bcd b,.bcd svg{transition:color .22s ease,stroke .22s ease}
+  .bcd + .bcd{margin-right:1.25vw}   /* not gap or inset: a WebView older than 84 has neither for these */
+  .bcd svg{flex:none;width:2.3vw;height:2.3vw;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .bcd b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:'TajawalDisplay','Tajawal',sans-serif;font-size:1.9vw;font-weight:700;line-height:1.3;color:#fff}
+  .bcd.f{border-color:rgba(243,235,217,.55)}
+  html.bact .bcd.f{background:#F3EBD9;color:#5B5244;transform:scale(1.06)}
+  html.bact .bcd.f b{color:#14110C}
+  html.bact .bcd.f svg{stroke:#14110C}
+  html.bact .bcd.f .up{color:#1F7A4A}
+  html.bact .bcd.f .down{color:#B23A22}
   html.widget .week.boxes{padding:max(1.7vh,10px) max(1.4vw,14px)}   /* the prayer boxes keep a clear, even distance from the card's edge */
   html,body{
     height:100%;overflow:hidden;background:#040E09;color:var(--sand);
@@ -767,9 +806,8 @@ const CONFIG = {
 const BOARD_CARDS = ['prayers', 'today', 'matches', 'verse', 'wisdom', 'hourly', 'forecast', 'year', 'stocks', 'tasks', 'shows'];
 // The cards on this page: the screensaver's one (#panel=); the launcher's up to three (#home_panel=a,b,c, none or empty = no card;
 // an older launcher sends the one card as #panel=); every one on the board. Each kind once, in order.
-// «محتوى «يومي»» (#boardcards=, the launcher's setting): only those, in that order; nextprayer and occasion are the two at the top
+// «محتوى «يومي»» (#boardcards=, the launcher's setting): only those, in that order; nextprayer and occasion are cards there too
 const BOARD_PICK = _Q.has('boardcards') ? _list('boardcards') : null;
-CONFIG.boardTop = {nextprayer: !BOARD_PICK || BOARD_PICK.includes('nextprayer'), occasion: !BOARD_PICK || BOARD_PICK.includes('occasion')};
 CONFIG.cards = CONFIG.board ? (BOARD_PICK ? BOARD_PICK.filter(k => BOARD_CARDS.includes(k)) : BOARD_CARDS.slice())
   : (CONFIG.widget && _Q.has('home_panel') ? _list('home_panel') : [CONFIG.panel])
   .filter((k, i, a) => CARD_KINDS.includes(k) && a.indexOf(k) === i).slice(0, 3);
@@ -2348,7 +2386,7 @@ function renderCard(card, animate, keepSize){
   }
   let rows = [];
   if(P === 'prayers') rows = prayerRows();
-  else if(P === 'forecast') rows = forecastRows();
+  else if(P === 'forecast') rows = CONFIG.board ? forecastColumns() : forecastRows();
   else if(P === 'hourly') rows = hourlyRows();
   else if(P === 'prayerrow'){ const q = prayerRowCard(); paintHd(hd, q.title); rows = q.rows; }
   else if(P === 'matches') rows = matchRows(card);
@@ -2404,7 +2442,7 @@ function shrinkCard(c, tooWide){   // false when there is no step left
   const list = LISTS.includes(c.eff), quote = c.eff === 'verse' || c.eff === 'adhkar', zLeft = c.zi < Z_STEPS.length - 1;
   if(tooWide){ if(!zLeft) return false; c.zi++; }
   else if(list && c.ri < c.base - 1) c.ri++;
-  else if(quote && c.zi < 3) c.zi++;
+  else if(quote && c.zi < (CONFIG.board ? Z_STEPS.length - 1 : 3)) c.zi++;   // «يومي» keeps the day's text: the row under it names it
   else if(quote && c.ri < 6) c.ri++;
   else if(zLeft) c.zi++;
   else return false;
@@ -2416,10 +2454,11 @@ function shrinkCard(c, tooWide){   // false when there is no step left
   return true;
 }
 function fitCards(){
+  if(CONFIG.board){ paintBoard(); return; }   // one card at a time, under its headline
   if(!CONFIG.widget || CARDS.length < 2) return;
   const mid = document.querySelector('.mid');
   for(let g = 0; g < 120; g++){
-    const tall = !CONFIG.board && mid.getBoundingClientRect().height > innerHeight + .5;   // the board scrolls: only cut cards shrink
+    const tall = mid.getBoundingClientRect().height > innerHeight + .5;
     const cut = CARDS.filter(cardCut);
     if(!tall && !cut.length) return;
     // the cut-off cards first; then, only if the box is too tall, the tallest that can still give something
@@ -2516,16 +2555,23 @@ function prayerRows(){
 const cityToday = (ms = Date.now()) => FMT_DATE.format(new Date(ms));
 // A saved forecast can be days old: the rows are the days from today in the city's zone, named by their date («اليوم» is today's, not the
 // first row), and a forecast that has no today is not shown (its first row would be named «اليوم»).
-function forecastRows(){
+function forecastDays(){
   const today = cityToday(), tomorrow = new Date(Date.parse(today + 'T12:00:00Z') + DAY_MS).toISOString().slice(0, 10);
   const days = FORECAST.filter(d => d.date >= today).slice(0, 5);
   if(!days.some(d => d.date === today)) return [];
-  return days.map(d => {
-    const day = d.date === today ? 'اليوم' : d.date === tomorrow ? 'غداً'
-      : new Intl.DateTimeFormat(GREG, {timeZone:'UTC', weekday:'long'}).format(new Date(d.date + 'T12:00:00Z'));
-    return `<li><span>${day}</span><span class="ep">${WX_CODES[d.code] || ''}</span>`
+  return days.map(d => ({...d, day: d.date === today ? 'اليوم' : d.date === tomorrow ? 'غداً'
+    : new Intl.DateTimeFormat(GREG, {timeZone:'UTC', weekday:'long'}).format(new Date(d.date + 'T12:00:00Z'))}));
+}
+function forecastRows(){
+  return forecastDays().map(d => {
+    return `<li><span>${d.day}</span><span class="ep">${WX_CODES[d.code] || ''}</span>`
          + `<span class="dt">${ar(Math.round(d.hi))}° / ${ar(Math.round(d.lo))}°</span></li>`;
   });
+}
+
+function forecastColumns(){   // «يومي»: the days side by side, like the hours
+  const days = forecastDays();
+  return days.length ? ['<li class="hrs d5">' + days.map(d => `<div class="hc"><b>${d.day}</b>${wxIcon(d.code, false)}<i>${ar(Math.round(d.hi))}° <span class="lo">${ar(Math.round(d.lo))}°</span></i></div>`).join('') + '</li>'] : [];
 }
 
 // ---- club crests on the launcher's matches card: TheSportsDB's badge, which the events already carry
@@ -3327,23 +3373,180 @@ function bootWidget(){
   reveal();
 }
 
-// «يومي», the launcher's tab: the next prayer and the next occasion over the cards, the remote scrolls the page (Up at the top gives
-// the focus back to the launcher's tabs, through its Bayti bridge), and the clock of the prayer and the occasion ticks every minute
-function bootBoard(){
-  document.documentElement.classList.add('board');
-  if(!CONFIG.boardTop.nextprayer) document.documentElement.classList.add('np-off');
-  if(!CONFIG.boardTop.occasion) document.documentElement.classList.add('occ-off');
-  tickOccasion();
-  setInterval(() => { tickPrayer(); tickOccasion(); }, 30*1000);
-  const step = () => Math.round(innerHeight * .45);
-  addEventListener('keydown', e => {
-    if(e.key === 'ArrowDown'){ scrollBy({top: step(), behavior: 'smooth'}); e.preventDefault(); }
-    else if(e.key === 'ArrowUp'){
-      if(scrollY <= 2){ if(window.Bayti) Bayti.toTabs(); }
-      else scrollBy({top: -step(), behavior: 'smooth'});
-      e.preventDefault();
-    }
+// ---- «يومي», the launcher's tab (#board=1): one row of cards, and the focused one's headline, details and photo over it, as in «أفلام».
+// Each item has a headline drawn here (BOARD_HEAD) and, for most, the card of its kind (CARDS) as its details. «يومك» is not a card of its
+// own here: it gives the next game and the next occasion their cards (and the tasks, when there are any), unless they were chosen themselves.
+const BOARD_PHOTO = {prayers:'WpOMM4uE-F8', hourly:'9hWJs7iblh8', forecast:'nrhz95KUhrI', stocks:'01u4zLK54tE', matches:'9f7oiGARGIg', occasion:'xXqWVUvf_Gw',
+  wisdom:'SGZ5DkDOoRo', verse:'uqAUg1zvMXQ', year:'2gVgVf5CNAE', tasks:'207NEuFvjlg', shows:'_5TOw0ED9Jk'};   // photos/: the launcher answers from its assets
+const BOARD_ORDER = Object.keys({prayers:1, hourly:1, forecast:1, stocks:1, matches:1, tasks:1, shows:1, verse:1, wisdom:1, year:1, occasion:1});
+const BOARD_SVG = (d => Object.keys(d).reduce((o, k) => (o[k] = `<svg viewBox="0 0 24 24">${d[k]}</svg>`, o), {}))({
+  prayers:'<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 4v5M9.5 7L12 9.5 14.5 7"/>',
+  stocks:'<path d="M4 17l5-5 4 3 7-8M15 7h5v5"/>',
+  matches:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8l3.8 2.8-1.4 4.4H9.6l-1.4-4.4zM12 3.5V8M20 9.8l-4.2 1M17 19l-2.6-3.8M7 19l2.6-3.8M4 9.8l4.2 1"/>',
+  occasion:'<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5zM17 4v4M15 6h4"/>',
+  wisdom:'<path d="M5 6h14v10h-7l-4 3.5V16H5z"/>',
+  verse:'<path d="M12 7c-2-1.6-5-2-8-1.500v12c3-.5 6-.1 8 1.500 2-1.6 5-2 8-1.500v-12c-3-.5-6-.1-8 1.500zM12 7v12"/>',
+  year:'<path d="M4 6h16v14H4zM4 10.5h16M8 3.5V7M16 3.5V7"/>',
+  tasks:'<path d="M4 7l1.500 1.500L8 6M11 7.500h9M4 13l1.500 1.500L8 12M11 13.500h9M4 19l1.500 1.500L8 18M11 19.500h9"/>',
+  shows:'<path d="M3 6h18v12H3zM8 21h8"/>',
+});
+const idText = id => (document.getElementById(id) || {textContent:''}).textContent;
+const cardNote = k => { const c = CARDS.find(c => c.kind === k), u = c && c.hd.querySelector('.until'); return u ? esc(u.textContent) : ''; };
+// label; big: the headline (HTML); sub and more: the line under it; tile: {big, small} where the card in the row says it shorter; quote: the
+// details are the text itself, with no headline over them
+const BOARD_HEAD = {
+  prayers(){
+    if(!PRAYERS.length) return {label:'الصلاة القادمة', big:'—'};
+    return {label: idText('prayer-label'), big: idText('prayer-name'), sub: idText('prayer-count'), more: idText('prayer-time'), tile: {small: idText('prayer-time')}};
+  },
+  hourly(){
+    const k = hourKey(), all = HOURLY.filter(x => x.temp != null), cur = all.find(x => x.t >= k), T = v => ar(Math.round(v)) + '°';
+    if(!cur) return {label: PANEL_TITLE.hourly, big:'—', icon: WX_SVG.sun};
+    const next = all.filter(x => x.t > k).slice(0, 12).map(x => x.temp), lo = Math.min(...next), hi = Math.max(...next);
+    const sub = next.length && cur.temp - lo >= 2 ? `تنزل إلى ${T(lo)} خلال ${ar(12)} ساعة` : next.length && hi - cur.temp >= 2 ? `ترتفع إلى ${T(hi)} خلال ${ar(12)} ساعة` : '';
+    return {label: PANEL_TITLE.hourly, big: `${T(cur.temp)} ${WX_CODES[cur.code] || ''}`, sub: sub || esc(CONFIG.city), more: sub ? esc(CONFIG.city) : '',
+      icon: wxIcon(cur.code, isNight(cur.t)), tile: {small: esc(CONFIG.city)}};
+  },
+  forecast(){   // the first wet day of the five, else today
+    const days = forecastDays();
+    if(!days.length) return {label: PANEL_TITLE.forecast, big:'—', icon: WX_SVG.cloud};
+    const d = days.find(x => x.code >= 51) || days[0];
+    return {label: PANEL_TITLE.forecast, big: `${WX_CODES[d.code] || ''} ${d.day}`, sub: `${ar(Math.round(d.hi))}° / ${ar(Math.round(d.lo))}°`, icon: wxIcon(d.code, false)};
+  },
+  stocks(){
+    const k = CONFIG.stocks.find(k => STOCKS[k]), d = k && STOCKS[k];
+    if(!d) return {label:'الأسهم', big:'—'};
+    const pct = d.v ? (d.p - d.v) / d.v * 100 : null;
+    const chg = pct === null ? '' : `<span class="${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${num(Math.abs(pct), 2)}${LATIN ? '%' : '٪'}</span>`;
+    return {label:'الأسهم', big: `${esc(stockName(k))} ${num(d.p, 2)}`, sub: chg || cardNote('stocks'), more: chg ? cardNote('stocks') : ''};
+  },
+  matches(){
+    const now = Date.now(), live = focusGames(now, true)[0], g = live ? {ev: live, k: now} : nextFollowedGame(now), label = 'المباراة';
+    if(!g) return {label, big:'لا مباريات قريبة', none: true};
+    const ev = g.ev, home = esc(teamAr(ev.strHomeTeam, ev.idHomeTeam)), away = esc(teamAr(ev.strAwayTeam, ev.idAwayTeam));
+    const mine = CONFIG.teamIds.includes(String(ev.idHomeTeam)) ? home : away;   // in the row: the followed club's name alone
+    if(live || now >= g.k) return {label, big: `${home} ${liveScore(ev)} ${away}`, sub: liveWhen(ev), tile: {big: mine, small: '<span class="live">مباشر</span>'}};
+    return {label, big: `${home} × ${away}`, sub: 'بعد ' + shortRemaining(g.k - now).split(' و ')[0], more: matchWhen(new Date(g.k)), tile: {big: mine}};
+  },
+  occasion(){   // tickOccasion's words: the countdown, the day itself, Ramadan's iftar and suhoor
+    const oc = occasionNow(), nat = nationalNow(), label = 'المناسبة القادمة';
+    if(oc && !oc.today && !(nat && nat.today)) return {label, big: idText('occ-label'), sub: oc.days === 1 ? 'غداً' : 'بعد ' + qty(oc.days, UNIT.day), more: esc(idText('occ-sub'))};
+    return {label:'المناسبة', big: esc(idText('occ-label')), sub: esc(idText('occ-days')), more: esc(idText('occ-sub')), none: !idText('occ-label')};
+  },
+  year(){ const y = yearFacts(); return {label: PANEL_TITLE.year + ' ' + ar(y.y), big: 'اليوم ' + ar(y.day), sub: `من ${ar(y.total)}`, more: ar(y.pct) + (LATIN ? '%' : '٪')}; },
+  tasks(){ const n = CONFIG.tasks.length; return {label: PANEL_TITLE.tasks, big: n ? esc(CONFIG.tasks[0]) : 'لا مهام اليوم', sub: n > 1 ? `المهام المفتوحة: ${ar(n)}` : ''}; },
+  shows(){ const o = WEEK_POOL[0]; return {label: PANEL_TITLE.shows, big: o ? esc(o.name) : WEEK_LOADED ? 'لا جديد هذا الأسبوع' : '—', sub: o && o.ep ? ar(o.ep) : '', more: cardNote('shows')}; },
+  verse(){ return boardQuote('verse'); },
+  wisdom(){ return boardQuote('wisdom'); },
+};
+function boardQuote(k){   // in the row: a short saying whole; else where the text is from, never a text cut short
+  const c = CARDS.find(c => c.kind === k), q = c && c.ul.querySelector('.quote'), src = c && c.ul.querySelector('.src'), t = q ? q.textContent : '';
+  return {label: c ? esc(c.hd.textContent) : '', quote: true, tile: k === 'wisdom' && t && t.length <= 26 ? {big: esc(t), small: src ? esc(src.textContent) : ''} : {big: src ? esc(src.textContent) : '', small: ''}};
+}
+function boardItems(){
+  const pick = BOARD_PICK || ['nextprayer', 'occasion', ...BOARD_CARDS], out = [];
+  const add = (k, soft) => { if(!out.some(x => x.k === k)) out.push({k, soft}); };
+  pick.forEach(k => {
+    if(k === 'nextprayer') add('prayers');
+    else if(k === 'today'){
+      if(!pick.includes('prayers') && !pick.includes('nextprayer')) add('prayers');
+      if(!pick.includes('matches')) add('matches', true);
+      if(!pick.includes('tasks') && CONFIG.tasks.length) add('tasks');
+      if(!pick.includes('occasion')) add('occasion', true);
+    }else if(BOARD_HEAD[k]) add(k);
   });
+  // chosen but not put in an order of their own (the setting lists them in BOARD_CARDS' order): the day's order
+  const all = ['nextprayer', 'occasion', ...BOARD_CARDS], at = pick.map(k => all.indexOf(k));
+  if(at.every((v, i) => !i || v > at[i - 1])) out.sort((a, b) => BOARD_ORDER.indexOf(a.k) - BOARD_ORDER.indexOf(b.k));
+  return out;
+}
+let BOARD = [], BOARD_K = '', BOARD_IMG = '', BOARD_T = 0;   // the items; the kind of the focused one; the photo shown
+const BOARD_ROW = 6;   // the cards seen at once
+function boardPhoto(){
+  const name = BOARD_PHOTO[BOARD_K];
+  if(!name || name === BOARD_IMG) return;
+  BOARD_IMG = name;
+  const src = 'https://raw.githubusercontent.com/HMubaireek/bayti-tv/master/photos/' + name + '.jpg', im = new Image();
+  im.onload = () => {   // a photo that comes after the focus has moved on is not shown
+    if(BOARD_IMG !== name) return;
+    const [a, b] = document.querySelectorAll('.bph'), next = a.classList.contains('on') ? b : a;
+    next.style.backgroundImage = `url('${src}')`;
+    (next === a ? b : a).classList.remove('on'); next.classList.add('on');
+  };
+  im.onerror = () => { if(BOARD_IMG === name) BOARD_IMG = ''; };   // asked for again with the next move
+  im.src = src;
+}
+function paintBoard(){
+  const row = document.querySelector('.brw'), tx = document.querySelector('.btx');
+  if(!row) return;
+  const all = BOARD.map(x => ({k: x.k, soft: x.soft, h: BOARD_HEAD[x.k]()})).filter(x => !(x.soft && x.h.none));
+  if(!all.length) return;
+  let i = all.findIndex(x => x.k === BOARD_K);
+  if(i < 0){ i = 0; BOARD_K = all[0].k; }
+  const html = all.map(({k, h}) => { const t = Object.assign({big: h.big, small: h.sub || ''}, h.tile);
+    return `<div class="bcd" data-k="${k}">${h.icon || BOARD_SVG[k] || ''}<div>${h.label}<b>${t.big || ''}</b>${t.small || ''}</div></div>`; }).join('');
+  setHTML(row, html);
+  [...row.children].forEach((e, n) => e.classList.toggle('f', n === i));
+  const from = Math.max(0, Math.min(all.length - BOARD_ROW, i - BOARD_ROW + 2));
+  const w = all.length > 1 ? row.children[0].offsetLeft - row.children[1].offsetLeft : 0;
+  row.style.transform = `translateX(${from * w}px)`;
+  const h = all[i].h;
+  if(setHTML(tx, `<small>${h.label}</small>` + (h.quote ? '' : `<b>${h.big}</b>` + (h.sub || h.more ? `<p>${h.sub || ''}${h.more ? `<i>${h.more}</i>` : ''}</p>` : '')))) fitHeadline();
+  const card = CARDS.find(c => c.kind === BOARD_K), alone = BOARD_K === 'tasks' && CONFIG.tasks.length < 2 || BOARD_K === 'matches' && card && card.ul.children.length < 2;   // nothing the headline has not said
+  CARDS.forEach(c => { c.el.classList.toggle('on', c === card && !alone); c.el.classList.toggle('q', !!h.quote); });
+  if(card && !alone) fitBoardCard(card);
+}
+function fitHeadline(){   // one line, smaller when it is long; only the longest wraps
+  const b = document.querySelector('.btx b');
+  if(!b) return;
+  b.classList.remove('wrap');
+  if(![1, .88, .76, .66, .58].some(k => { b.style.setProperty('--k', k); return b.scrollWidth <= b.clientWidth + 1; })) b.classList.add('wrap');
+}
+function fitBoardCard(c){   // the details end above the row of cards
+  const room = innerHeight * .665 - document.querySelector('.mid').getBoundingClientRect().top;
+  for(let g = 0; g < 40; g++){
+    if(cardCut(c) && shrinkCard(c, true)) continue;
+    if(c.el.offsetHeight > room && shrinkCard(c)) continue;
+    return;
+  }
+}
+function boardGo(d){
+  const keys = [...document.querySelectorAll('.bcd')].map(e => e.dataset.k), i = Math.max(0, Math.min(keys.length - 1, keys.indexOf(BOARD_K) + d));
+  if(!keys.length || keys[i] === BOARD_K) return;
+  BOARD_K = keys[i];
+  const c = CARDS.find(c => c.kind === BOARD_K);
+  if(c) renderCard(c, false);   // at its full size, then fitted to its place
+  paintBoard();
+  clearTimeout(BOARD_T);
+  BOARD_T = setTimeout(boardPhoto, 140);   // the photo follows once the focus stops
+}
+// what the card of every kind can read on this page is loaded (bootWidget); the remote: Left is the next card, Up gives the focus back
+// to the launcher's tabs through its Bayti bridge. baytiActive: the page has the remote; baytiShow: its tab is shown again (HomeTabs)
+function bootBoard(){
+  const root = document.documentElement;
+  root.classList.add('board');
+  [...root.classList].filter(c => c.startsWith('cs-')).forEach(c => root.classList.remove(c));   // no boxes here, so no card style
+  document.querySelector('.stage').insertAdjacentHTML('beforebegin', '<div class="bph"></div><div class="bph"></div><div class="bsh"></div>');
+  document.querySelector('.mid').insertAdjacentHTML('beforebegin', '<div class="btx"></div>');
+  document.querySelector('.stage').insertAdjacentHTML('beforeend', '<div class="brw"></div>');
+  BOARD = boardItems();
+  if(!USES('prayers') && !USES('prayerrow') && !USES('adhkar')){ loadPrayers(); periodic(loadPrayers, 6*3600*1000); }   // the next prayer alone, or Ramadan's times
+  const tick = () => { tickPrayer(); tickOccasion(); paintBoard(); };
+  tick(); boardPhoto();
+  setInterval(tick, 30*1000);
+  if(document.fonts) document.fonts.ready.then(() => { fitHeadline(); const c = CARDS.find(c => c.kind === BOARD_K); if(c) renderCard(c, false); paintBoard(); });
+  addEventListener('keydown', e => {
+    if(e.key === 'ArrowLeft') boardGo(1);
+    else if(e.key === 'ArrowRight') boardGo(-1);
+    else if(e.key === 'ArrowUp'){ if(window.Bayti) Bayti.toTabs(); }
+    else if(e.key !== 'ArrowDown') return;
+    e.preventDefault();
+  });
+  const active = on => root.classList.toggle('bact', !!on);
+  addEventListener('focus', () => active(true));
+  addEventListener('blur', () => active(false));
+  window.baytiActive = active;
+  window.baytiShow = () => { boardGo(-99); tick(); boardPhoto(); };
 }
 
 document.addEventListener('keydown', e=>{

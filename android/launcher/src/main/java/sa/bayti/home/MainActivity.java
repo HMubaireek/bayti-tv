@@ -390,13 +390,12 @@ public class MainActivity extends Activity {
         root.addView(webBox, new FrameLayout.LayoutParams(-1, -1));
         tabs = new HomeTabs(this, new HomeTabs.Host() {
             @Override public void showHome(boolean home) {
-                scroll.animate().alpha(home ? 1f : 0f).setDuration(240).start();
+                // the pages are opaque and fade over the home screen: it stays as it is under them, so nothing goes dark in between
                 scroll.setDescendantFocusability(home ? ViewGroup.FOCUS_AFTER_DESCENDANTS : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-                gridShade.animate().alpha(home ? 0f : 1f).setDuration(240).start();
-                glow.animate().alpha(home ? 1f : 0f).setDuration(240).start();
                 if (home) scroll.scrollTo(0, 0);
                 updateCarousel();
             }
+            @Override public void covered(boolean by) { scroll.setVisibility(by ? View.INVISIBLE : View.VISIBLE); }
             @Override public void downFromTabs() { View d = homeDown(); if (d != null) d.requestFocus(); }
             @Override public String fragment() { return ConfigSnapshot.read(MainActivity.this).fragment; }
             @Override public String digits() { return Digits.latin() ? "latin" : "hindi"; }

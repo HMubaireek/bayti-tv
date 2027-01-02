@@ -490,6 +490,7 @@ addEventListener('keydown', e => {
 // the focus ring shows only while the page has the remote (not while the launcher's tabs do)
 addEventListener('focus', () => document.body.classList.add('active'));
 addEventListener('blur', () => document.body.classList.remove('active'));
+window.baytiShow = () => { refresh(); };   // the launcher keeps the page: its tab is shown again
 window.baytiActive = on => { document.body.classList.toggle('active', !!on); if(on) refresh(); };
 
 // ---- start
